@@ -8,6 +8,7 @@ type AuthMode = "signin" | "signup";
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
+  const [membershipReady, setMembershipReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState<AuthMode>("signin");
   const [email, setEmail] = useState("");
@@ -39,6 +40,34 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    async function activateImaxMembership() {
+      if (!session || !supabase) {
+        setMembershipReady(false);
+        return;
+      }
+
+      setMembershipReady(false);
+      const { error: membershipError } = await supabase.functions.invoke("register-imax-membership");
+      if (!active) return;
+
+      if (membershipError) {
+        setError("We couldn't verify your iMax Finance access. Please retry your secure connection.");
+        setMembershipReady(false);
+      } else {
+        setError("");
+        setMembershipReady(true);
+      }
+    }
+
+    void activateImaxMembership();
+    return () => {
+      active = false;
+    };
+  }, [session]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -125,6 +154,32 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           <button type="button" onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setError(""); setMessage(""); }} className="text-amber-300 font-semibold">{mode === "signin" ? "Create account" : "Sign in"}</button>
         </p>
         <p className="text-[10px] leading-5 text-slate-600 text-center mt-6">Your account is protected by Supabase authentication and database row-level security.</p>
+      </AuthShell>
+    );
+  }
+
+  if (session && !membershipReady) {
+    return (
+      <AuthShell>
+        <div className="text-center">
+          <ShieldCheck className="mx-auto text-amber-300" size={28} />
+          <h1 className="text-xl font-semibold mt-4">Securing your workspace</h1>
+          <p className="text-sm text-slate-400 mt-3 leading-6">
+            {error || "Verifying your iMax Finance membership before opening your financial records…"}
+          </p>
+          {error && (
+            <button
+              type="button"
+              onClick={() => { setError(""); setMembershipReady(false); void supabase?.functions.invoke("register-imax-membership").then(({ error: retryError }) => {
+                if (retryError) setError("We couldn't verify your iMax Finance access. Please try again.");
+                else setMembershipReady(true);
+              }); }}
+              className="mt-5 rounded-xl bg-amber-400 px-4 py-3 text-sm font-semibold text-[#17130b]"
+            >
+              Retry secure connection
+            </button>
+          )}
+        </div>
       </AuthShell>
     );
   }
