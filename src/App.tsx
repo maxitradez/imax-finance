@@ -1,4 +1,4 @@
-import { Theme } from './settings/types';
+import type { Theme } from './settings/types';
 import { MAXIWEALTHDashboard } from './components/generated/MAXIWEALTHDashboard';
 
 let theme: Theme = 'light';
