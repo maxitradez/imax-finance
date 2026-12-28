@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "../../lib/supabase";
 import { Activity, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BarChart3, Bell, BriefcaseBusiness, CalendarDays, ChevronDown, CircleDollarSign, FileText, Goal, LayoutDashboard, Landmark, Menu, Plus, ReceiptText, Search, Settings2, ShieldCheck, TrendingUp, Wallet, X, PiggyBank } from "lucide-react";
 type Tab = "Overview" | "Transactions" | "Portfolio" | "Accounts" | "Goals" | "Reports" | "Prop Firms";
 type ChallengeStatus = "planned" | "purchased" | "phase_1" | "phase_2" | "verification" | "funded" | "failed" | "breached" | "refunded" | "expired" | "cancelled";
 type PropChallenge = {
-  id: number;
+  id: string;
   firm: string;
   challenge: string;
   accountSize: number;
@@ -12,7 +13,7 @@ type PropChallenge = {
   date: string;
 };
 type Tx = {
-  id: number;
+  id: string;
   title: string;
   category: string;
   account: string;
@@ -62,6 +63,8 @@ export const MAXIWEALTHDashboard = () => {
     date: "2027-01-01"
   });
   const [search, setSearch] = useState("");
+  const [dbLoading, setDbLoading] = useState(true);
+  const [dbError, setDbError] = useState("");
   const [form, setForm] = useState({
     title: "",
     category: "Other",
@@ -70,53 +73,154 @@ export const MAXIWEALTHDashboard = () => {
     type: "expense" as Tx["type"],
     date: "2027-01-01"
   });
+  useEffect(() => {
+    let active = true;
+    async function loadRecords() {
+      if (!supabase) {
+        setDbError("Database connection is not configured.");
+        setDbLoading(false);
+        return;
+      }
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError || !user) {
+        if (active) {
+          setDbError(userError?.message || "Your session could not be verified.");
+          setDbLoading(false);
+        }
+        return;
+      }
+
+      const [txResult, challengeResult, accountResult, categoryResult] = await Promise.all([
+        supabase.from("transactions").select("id, account_id, category_id, transaction_type, amount, transaction_date, description").eq("user_id", user.id).order("transaction_date", { ascending: false }),
+        supabase.from("prop_firm_challenges").select("id, firm_name, challenge_name, account_size, fee_amount, status, purchase_date").eq("user_id", user.id).order("purchase_date", { ascending: false }),
+        supabase.from("accounts").select("id, name").eq("user_id", user.id),
+        supabase.from("categories").select("id, name").eq("user_id", user.id),
+      ]);
+
+      if (!active) return;
+      const firstError = txResult.error || challengeResult.error || accountResult.error || categoryResult.error;
+      if (firstError) {
+        setDbError(firstError.message);
+        setDbLoading(false);
+        return;
+      }
+
+      const accounts = new Map((accountResult.data || []).map((item: any) => [item.id, item.name]));
+      const categories = new Map((categoryResult.data || []).map((item: any) => [item.id, item.name]));
+      setTransactions((txResult.data || []).map((item: any) => ({
+        id: item.id,
+        title: item.description,
+        category: categories.get(item.category_id) || "Other",
+        account: accounts.get(item.account_id) || "Account",
+        date: item.transaction_date,
+        amount: Number(item.amount),
+        type: item.transaction_type === "income" ? "income" : item.transaction_type === "expense" ? "expense" : "transfer",
+      })));
+      setChallenges((challengeResult.data || []).map((item: any) => ({
+        id: item.id,
+        firm: item.firm_name,
+        challenge: item.challenge_name || "",
+        accountSize: Number(item.account_size),
+        fee: Number(item.fee_amount),
+        status: item.status,
+        date: item.purchase_date || "",
+      })));
+      setDbLoading(false);
+    }
+    loadRecords();
+    return () => { active = false; };
+  }, []);
+
   const totals = useMemo(() => ({
     income: transactions.filter(t => t.type === "income").reduce((s, t) => s + t.amount, 0),
     expenses: transactions.filter(t => t.type === "expense").reduce((s, t) => s + t.amount, 0)
   }), [transactions]);
   const filtered = transactions.filter(t => (t.title + " " + t.category + " " + t.account).toLowerCase().includes(search.toLowerCase()));
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const amount = Number(form.amount);
-    if (!form.title.trim() || !Number.isFinite(amount) || amount <= 0) return;
-    setTransactions(old => [{
-      ...form,
-      id: Date.now(),
-      amount
-    }, ...old]);
-    setForm({
-      title: "",
-      category: "Other",
-      account: "Cash",
-      amount: "",
-      type: "expense",
-      date: "2027-01-01"
-    });
-    setShowAdd(false);
-    setActive("Transactions");
+    if (!form.title.trim() || !Number.isFinite(amount) || amount <= 0 || !supabase) return;
+    if (form.type === "transfer") {
+      setDbError("Transfers are not enabled yet. We will add paired-account transfer handling before recording them.");
+      return;
+    }
+    setDbError("");
+    try {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError || !user) throw userError || new Error("Please sign in again.");
+
+      const accountTypes: Record<string, string> = {
+        Cash: "cash", "M-Pesa": "mobile_money", Bank: "bank", Savings: "savings", "Investment account": "investment",
+      };
+      let { data: account, error: accountError } = await supabase.from("accounts").select("id").eq("user_id", user.id).eq("name", form.account).maybeSingle();
+      if (accountError) throw accountError;
+      if (!account) {
+        const created = await supabase.from("accounts").insert({ user_id: user.id, name: form.account, account_type: accountTypes[form.account] || "other", currency: "KES" }).select("id").single();
+        if (created.error) throw created.error;
+        account = created.data;
+      }
+
+      let { data: category, error: categoryError } = await supabase.from("categories").select("id").eq("user_id", user.id).eq("name", form.category).eq("kind", form.type).maybeSingle();
+      if (categoryError) throw categoryError;
+      if (!category) {
+        const created = await supabase.from("categories").insert({ user_id: user.id, name: form.category, kind: form.type }).select("id").single();
+        if (created.error) throw created.error;
+        category = created.data;
+      }
+
+      const saved = await supabase.from("transactions").insert({
+        user_id: user.id,
+        account_id: account.id,
+        category_id: category.id,
+        transaction_type: form.type,
+        amount,
+        currency: "KES",
+        transaction_date: form.date,
+        description: form.title.trim(),
+      }).select("id").single();
+      if (saved.error) throw saved.error;
+
+      setTransactions(old => [{ ...form, id: saved.data.id, amount }, ...old]);
+      setForm({ title: "", category: "Other", account: "Cash", amount: "", type: "expense", date: "2027-01-01" });
+      setShowAdd(false);
+      setActive("Transactions");
+    } catch (err) {
+      setDbError(err instanceof Error ? err.message : "Could not save this transaction.");
+    }
   };
-  const submitChallenge = (e: React.FormEvent) => {
+  const submitChallenge = async (e: React.FormEvent) => {
     e.preventDefault();
-    const accountSize = Number(challengeForm.accountSize),
-      fee = Number(challengeForm.fee);
-    if (!challengeForm.firm.trim() || !Number.isFinite(accountSize) || accountSize <= 0 || !Number.isFinite(fee) || fee < 0) return;
-    setChallenges(old => [{
-      id: Date.now(),
-      firm: challengeForm.firm.trim(),
-      challenge: challengeForm.challenge.trim(),
-      accountSize,
-      fee,
-      status: challengeForm.status,
-      date: challengeForm.date
-    }, ...old]);
-    setChallengeForm({
-      firm: "",
-      challenge: "",
-      accountSize: "",
-      fee: "",
-      status: "purchased",
-      date: "2027-01-01"
-    });
+    const accountSize = Number(challengeForm.accountSize), fee = Number(challengeForm.fee);
+    if (!challengeForm.firm.trim() || !Number.isFinite(accountSize) || accountSize <= 0 || !Number.isFinite(fee) || fee < 0 || !supabase) return;
+    setDbError("");
+    try {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError || !user) throw userError || new Error("Please sign in again.");
+      const saved = await supabase.from("prop_firm_challenges").insert({
+        user_id: user.id,
+        firm_name: challengeForm.firm.trim(),
+        challenge_name: challengeForm.challenge.trim() || null,
+        challenge_type: "evaluation",
+        account_size: accountSize,
+        fee_amount: fee,
+        currency: "USD",
+        status: challengeForm.status,
+        purchase_date: challengeForm.date || null,
+      }).select("id").single();
+      if (saved.error) throw saved.error;
+      setChallenges(old => [{
+        id: saved.data.id,
+        firm: challengeForm.firm.trim(),
+        challenge: challengeForm.challenge.trim(),
+        accountSize,
+        fee,
+        status: challengeForm.status,
+        date: challengeForm.date
+      }, ...old]);
+      setChallengeForm({ firm: "", challenge: "", accountSize: "", fee: "", status: "purchased", date: "2027-01-01" });
+    } catch (err) {
+      setDbError(err instanceof Error ? err.message : "Could not save this challenge.");
+    }
   };
   const selectTab = (t: Tab) => {
     setActive(t);
@@ -136,7 +240,9 @@ export const MAXIWEALTHDashboard = () => {
    <header className="h-[82px] px-4 sm:px-7 lg:px-10 border-b border-white/[0.07] flex items-center justify-between sticky top-0 z-20 bg-[#080d16]/95 backdrop-blur-xl"><div className="flex items-center gap-3"><button className="lg:hidden text-slate-400" onClick={() => setMobileNav(true)}><Menu size={21} /></button><div><div className="text-xs text-slate-500">Personal finance / <span className="text-slate-300">{active}</span></div><h1 className="text-lg sm:text-xl font-semibold mt-1">{active === "Overview" ? "Financial overview" : active}</h1></div></div><div className="flex items-center gap-2 sm:gap-4"><div className="hidden sm:flex items-center gap-2 rounded-lg border border-white/[0.08] px-3 py-2 text-xs text-slate-400"><CalendarDays size={14} /> 2027 financial year <ChevronDown size={13} /></div><button className="w-9 h-9 rounded-xl border border-white/[0.08] flex items-center justify-center text-slate-400" aria-label="Notifications"><Bell size={17} /></button><button onClick={() => setShowAdd(true)} className="flex items-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#17130b] px-3 sm:px-4 py-2.5 text-xs font-bold"><Plus size={16} /><span className="hidden sm:inline">Add transaction</span><span className="sm:hidden">Add</span></button></div></header>
    <div className="max-w-[1500px] mx-auto px-4 sm:px-7 lg:px-10 py-7 sm:py-9 pb-28 lg:pb-10">
     <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-7"><div><div className="text-xs uppercase tracking-[0.16em] text-amber-400/80 font-semibold">Your money, made visible</div><h2 className="text-2xl sm:text-3xl font-semibold tracking-tight mt-2">Know where you stand.</h2><p className="text-sm text-slate-500 mt-2">A clear picture of every shilling, every asset and every move.</p></div><div className="text-xs text-slate-500 flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-amber-400" /> Tracking from 01 Jan 2027</div></div>
-    <div className="rounded-xl border border-amber-400/15 bg-amber-400/[0.045] px-4 py-3 flex gap-3 items-start mb-6"><ShieldCheck size={17} className="text-amber-300 mt-0.5 shrink-0" /><div className="text-xs leading-5 text-slate-400"><span className="text-amber-200 font-semibold">Initial setup · </span>Connect the secure database before entering real financial records. This preview keeps test entries in temporary page state only.</div></div>
+    <div className="rounded-xl border border-emerald-400/15 bg-emerald-400/[0.045] px-4 py-3 flex gap-3 items-start mb-6"><ShieldCheck size={17} className="text-emerald-300 mt-0.5 shrink-0" /><div className="text-xs leading-5 text-slate-400"><span className="text-emerald-200 font-semibold">Secure account connected · </span>Transactions and prop challenge records are saved to your private account. Other financial modules are still being connected.</div></div>
+    {dbError && <div role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/10 px-4 py-3 mb-5 text-xs text-rose-200">{dbError}</div>}
+    {dbLoading && <div className="text-xs text-slate-500 mb-4">Loading your saved financial records…</div>}
     {active === "Overview" && <>
      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">{[{
               title: "Total net worth",
@@ -171,7 +277,7 @@ export const MAXIWEALTHDashboard = () => {
     </>}
     {active === "Transactions" && <section className="rounded-2xl border border-white/[0.07] bg-[#0d1523] p-5 sm:p-6"><div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><h3 className="font-semibold">Transaction ledger</h3><p className="text-xs text-slate-500 mt-1">A chronological record of money moving in, out and between accounts.</p></div><button onClick={() => setShowAdd(true)} className="bg-amber-400 text-[#17130b] rounded-xl px-4 py-2.5 text-xs font-bold flex items-center gap-2"><Plus size={15} /> Add transaction</button></div><div className="relative mt-5 max-w-sm"><Search size={15} className="absolute left-3 top-3 text-slate-500" /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search transactions..." className="w-full bg-[#080d16] border border-white/[0.08] rounded-xl pl-9 pr-3 py-2.5 text-xs outline-none focus:border-amber-400/50" /></div><div className="mt-5">{filtered.length ? filtered.map(t => <TransactionRow key={t.id} tx={t} />) : <div className="py-14 text-center text-xs text-slate-500">No matching transactions. Start by recording your first movement.</div>}</div></section>}
     {active === "Prop Firms" && <section className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3"><div><div className="text-[11px] uppercase tracking-[0.16em] text-amber-400/80 font-semibold">Trading operations</div><h2 className="text-2xl font-semibold mt-2">Prop firm tracker</h2><p className="text-sm text-slate-500 mt-2 max-w-2xl">Track evaluations, fees, phase progress and funded accounts separately from personal cash and trading performance.</p></div><div className="text-xs text-slate-500">Challenge records · Preview mode</div></div>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3"><div><div className="text-[11px] uppercase tracking-[0.16em] text-amber-400/80 font-semibold">Trading operations</div><h2 className="text-2xl font-semibold mt-2">Prop firm tracker</h2><p className="text-sm text-slate-500 mt-2 max-w-2xl">Track evaluations, fees, phase progress and funded accounts separately from personal cash and trading performance.</p></div><div className="text-xs text-slate-500">Challenge records · Saved to your account</div></div>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3"><div className="rounded-2xl border border-white/[0.07] bg-[#0d1523] p-5"><div className="text-xs text-slate-500">Challenges tracked</div><div className="text-2xl font-semibold mt-2">{challenges.length}</div></div><div className="rounded-2xl border border-white/[0.07] bg-[#0d1523] p-5"><div className="text-xs text-slate-500">Fees recorded</div><div className="text-2xl font-semibold mt-2 tabular-nums">{new Intl.NumberFormat("en-KE", {
                   style: "currency",
                   currency: "USD",
@@ -196,7 +302,7 @@ export const MAXIWEALTHDashboard = () => {
                 }))} className="mt-2 w-full rounded-xl bg-[#080d16] border border-white/[0.08] px-3 py-3 text-sm text-slate-100"><option value="planned">Planned</option><option value="purchased">Purchased</option><option value="phase_1">Phase 1</option><option value="phase_2">Phase 2</option><option value="verification">Verification</option><option value="funded">Funded</option><option value="failed">Failed</option><option value="breached">Breached</option><option value="refunded">Refunded</option><option value="expired">Expired</option><option value="cancelled">Cancelled</option></select></label><label className="text-xs text-slate-400">Purchase / start date<input type="date" value={challengeForm.date} onChange={e => setChallengeForm(f => ({
                   ...f,
                   date: e.target.value
-                }))} className="mt-2 w-full rounded-xl bg-[#080d16] border border-white/[0.08] px-3 py-3 text-sm text-slate-100" /></label></div><div className="flex justify-end mt-4"><button type="submit" className="rounded-xl bg-amber-400 hover:bg-amber-300 text-[#17130b] px-5 py-3 text-xs font-bold flex items-center gap-2"><Plus size={15} /> Add challenge</button></div><p className="text-[10px] text-slate-600 mt-3">Preview only — records are temporary until secure sign-in and database persistence are connected.</p></form>
+                }))} className="mt-2 w-full rounded-xl bg-[#080d16] border border-white/[0.08] px-3 py-3 text-sm text-slate-100" /></label></div><div className="flex justify-end mt-4"><button type="submit" className="rounded-xl bg-amber-400 hover:bg-amber-300 text-[#17130b] px-5 py-3 text-xs font-bold flex items-center gap-2"><Plus size={15} /> Add challenge</button></div><p className="text-[10px] text-slate-600 mt-3">Saved securely to your iMax Finance account.</p></form>
       <div className="rounded-2xl border border-white/[0.07] bg-[#0d1523] p-5 sm:p-6"><div className="flex items-center justify-between gap-3"><div><h3 className="font-semibold">Challenge history</h3><p className="text-xs text-slate-500 mt-1">Active, completed and unsuccessful evaluations.</p></div><span className="text-xs text-slate-500">{challenges.length} records</span></div>{challenges.length === 0 ? <div className="py-12 text-center"><ShieldCheck size={24} className="mx-auto text-slate-600" /><p className="text-sm text-slate-300 mt-3">No challenges recorded</p><p className="text-xs text-slate-500 mt-1">Add your first prop firm challenge above.</p></div> : <div className="mt-4 space-y-3">{challenges.map(item => <div key={item.id} className="rounded-xl border border-white/[0.07] bg-[#080d16] p-4 flex flex-col sm:flex-row sm:items-center gap-3"><div className="min-w-0 flex-1"><div className="text-sm font-semibold">{item.firm}</div><div className="text-xs text-slate-500 mt-1">{item.challenge || "Prop firm challenge"} · {item.date}</div></div><div className="grid grid-cols-2 sm:flex sm:items-center gap-4 text-xs"><div><div className="text-[10px] text-slate-500">Account size</div><div className="font-semibold mt-1">{new Intl.NumberFormat("en-US", {
                         style: "currency",
                         currency: "USD",
@@ -234,7 +340,7 @@ export const MAXIWEALTHDashboard = () => {
             }))} className="mt-2 w-full rounded-xl bg-[#080d16] border border-white/[0.08] px-3 py-3 text-xs text-slate-100"><option>Cash</option><option>M-Pesa</option><option>Bank</option><option>Savings</option><option>Investment account</option></select></label></div><label className="block text-xs text-slate-400 mt-4">Date<input required type="date" value={form.date} onChange={e => setForm(f => ({
             ...f,
             date: e.target.value
-          }))} className="mt-2 w-full rounded-xl bg-[#080d16] border border-white/[0.08] px-3 py-3 text-xs text-slate-100" /></label><div className="flex gap-3 mt-6"><button type="button" onClick={() => setShowAdd(false)} className="flex-1 rounded-xl border border-white/[0.1] py-3 text-xs text-slate-300">Cancel</button><button type="submit" className="flex-1 rounded-xl bg-amber-400 hover:bg-amber-300 py-3 text-xs font-bold text-[#17130b]">Add to preview</button></div><p className="text-[10px] text-slate-600 mt-3 text-center">Preview only — this entry is not saved to a database yet.</p></form></div>}
+          }))} className="mt-2 w-full rounded-xl bg-[#080d16] border border-white/[0.08] px-3 py-3 text-xs text-slate-100" /></label><div className="flex gap-3 mt-6"><button type="button" onClick={() => setShowAdd(false)} className="flex-1 rounded-xl border border-white/[0.1] py-3 text-xs text-slate-300">Cancel</button><button type="submit" className="flex-1 rounded-xl bg-amber-400 hover:bg-amber-300 py-3 text-xs font-bold text-[#17130b]">Save transaction</button></div><p className="text-[10px] text-slate-600 mt-3 text-center">Saved to your private iMax Finance account.</p></form></div>}
  </div>;
 };
 function TransactionRow({
