@@ -12,7 +12,7 @@ const pretty=(s:string)=>s.replaceAll("_"," ").replace(/\b\w/g,x=>x.toUpperCase(
 const money=(n:number,c:string)=>new Intl.NumberFormat("en-US",{style:"currency",currency:c,maximumFractionDigits:2}).format(n);
 const field="mt-2 w-full rounded-xl bg-[#080d16] border border-white/[0.08] px-3 py-3 text-xs text-slate-100";
 export function PropFirmsWorkspace(){
- const [rows,setRows]=useState<Challenge[]>([]),[funded,setFunded]=useState<Funded[]>([]),[payouts,setPayouts]=useState<Payout[]>([]),[refunds,setRefunds]=useState<Refund[]>([]),[accounts,setAccounts]=useState<any[]>([]),[events,setEvents]=useState<any[]>([]);
+ const [rows,setRows]=useState<Challenge[]>([]),[funded,setFunded]=useState<Funded[]>([]),[payouts,setPayouts]=useState<Payout[]>([]),[refunds,setRefunds]=useState<Refund[]>([]),[linkedTransactions,setLinkedTransactions]=useState<{id:string;amount:number;currency:string;transaction_type:string}[]>([]),[accounts,setAccounts]=useState<any[]>([]),[events,setEvents]=useState<any[]>([]);
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [show,setShow]=useState(false),[expanded,setExpanded]=useState<string|null>(null),[payFor,setPayFor]=useState<Funded|null>(null),[refundFor,setRefundFor]=useState<Challenge|null>(null);
  const [form,setForm]=useState({firm:"",name:"",size:"",fee:"0",currency:"USD",status:"purchased" as Status,date:new Date().toISOString().slice(0,10),target:"",daily:"",max:"",phase:"Phase 1",feeAccount:""});
@@ -30,10 +30,19 @@ export function PropFirmsWorkspace(){
    supabase.from("prop_firm_refunds").select("*").eq("user_id",user.id).order("refund_date",{ascending:false})
   ]);
   const problem=c.error||f.error||p.error||a.error||e.error||r.error;if(problem){setError(problem.message);setLoading(false);return;}
-  setRows((c.data||[]).map((x:any)=>({...x,account_size:Number(x.account_size),fee_amount:Number(x.fee_amount)})));
+  const challengeRows=(c.data||[]),payoutRows=(p.data||[]),refundRows=(r.data||[]);
+  const transactionIds=[...new Set([...challengeRows.map((x:any)=>x.purchase_transaction_id),...payoutRows.map((x:any)=>x.transaction_id),...refundRows.map((x:any)=>x.transaction_id)].filter(Boolean))] as string[];
+  let linked:any[]=[];
+  if(transactionIds.length){
+   const tx=await supabase.from("transactions").select("id,amount,currency,transaction_type").eq("user_id",user.id).in("id",transactionIds);
+   if(tx.error){setError(tx.error.message);setLoading(false);return;}
+   linked=tx.data||[];
+  }
+  setLinkedTransactions(linked.map((x:any)=>({...x,amount:Number(x.amount)})));
+  setRows(challengeRows.map((x:any)=>({...x,account_size:Number(x.account_size),fee_amount:Number(x.fee_amount)})));
   setFunded((f.data||[]).map((x:any)=>({...x,account_size:Number(x.account_size)})));
-  setPayouts((p.data||[]).map((x:any)=>({...x,amount:Number(x.amount)})));
-  setRefunds((r.data||[]).map((x:any)=>({...x,amount:Number(x.amount)})));
+  setPayouts(payoutRows.map((x:any)=>({...x,amount:Number(x.amount)})));
+  setRefunds(refundRows.map((x:any)=>({...x,amount:Number(x.amount)})));
   setAccounts(a.data||[]);setEvents(e.data||[]);setLoading(false);
  };
  useEffect(()=>{load();},[]);
@@ -120,11 +129,18 @@ export function PropFirmsWorkspace(){
    setPayouts(old=>[{...saved.data,amount:Number(saved.data.amount)},...old]);setPayFor(null);setNotice("Payout saved once as personal income and linked to its transaction.");
   }catch(x){setError(x instanceof Error?x.message:"Could not record payout.");}finally{setSaving(false);}
  };
- const fees=rows.filter(x=>x.currency==="USD").reduce((s,x)=>s+x.fee_amount,0),received=payouts.filter(x=>x.status==="received"&&x.currency==="USD").reduce((s,x)=>s+x.amount,0);
+ const txById=new Map(linkedTransactions.map(x=>[x.id,x]));
+ const feeTotals:Record<string,number>={};
+ rows.forEach(challenge=>{const tx=(challenge as any).purchase_transaction_id?txById.get((challenge as any).purchase_transaction_id):undefined;if(tx?.transaction_type==="expense")feeTotals[tx.currency]=(feeTotals[tx.currency]||0)+tx.amount;});
+ refunds.forEach(refund=>{const tx=txById.get(refund.transaction_id);if(tx?.transaction_type==="income")feeTotals[tx.currency]=(feeTotals[tx.currency]||0)-tx.amount;});
+ Object.keys(feeTotals).forEach(currency=>{feeTotals[currency]=Math.max(0,feeTotals[currency]);});
+ const payoutTotals:Record<string,number>={};
+ payouts.filter(x=>x.status==="received").forEach(payout=>{const tx=payout.transaction_id?txById.get(payout.transaction_id):undefined;if(tx?.transaction_type==="income")payoutTotals[tx.currency]=(payoutTotals[tx.currency]||0)+tx.amount;});
+ const totalText=(totals:Record<string,number>)=>Object.entries(totals).filter(([,amount])=>amount>0).sort(([a],[b])=>a.localeCompare(b)).map(([currency,amount])=>money(amount,currency)).join(" · ")||"—";
  return <section className="space-y-5">
   <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3"><div><div className="text-[11px] uppercase tracking-[0.16em] text-amber-400/80 font-semibold">Trading operations</div><h2 className="text-2xl font-semibold mt-2">Prop firm tracker</h2><p className="text-sm text-slate-500 mt-2">Evaluations, funded accounts and payouts — separate from personal assets.</p></div><button onClick={()=>setShow(!show)} className="rounded-xl bg-amber-400 text-[#17130b] px-4 py-2.5 text-xs font-bold"><Plus size={14} className="inline mr-1"/>{show?"Close":"Add challenge"}</button></div>
   {error&&<div role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/10 px-4 py-3 text-xs text-rose-200">{error}</div>}{notice&&<div role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.08] px-4 py-3 text-xs text-emerald-200">{notice}</div>}
-  <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">{[[ "Challenges",String(rows.length) ],["USD fees paid (gross)",money(fees,"USD")],["Funded accounts",String(funded.filter(x=>x.status==="active").length)],["USD payouts received",money(received,"USD")]].map(([t,v])=><div key={t} className="rounded-2xl border border-white/[0.07] bg-[#0d1523] p-4"><div className="text-xs text-slate-500">{t}</div><div className="text-lg font-semibold mt-2">{v}</div></div>)}</div>
+  <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">{[[ "Challenges",String(rows.length) ],["Fees paid (net of refunds)",totalText(feeTotals)],["Funded accounts",String(funded.filter(x=>x.status==="active").length)],["Payouts received",totalText(payoutTotals)]].map(([t,v])=><div key={t} className="rounded-2xl border border-white/[0.07] bg-[#0d1523] p-4"><div className="text-xs text-slate-500">{t}</div><div className="text-lg font-semibold mt-2 break-words">{v}</div><div className="text-[10px] text-slate-600 mt-1">Currencies shown separately</div></div>)}</div>
   {show&&<form onSubmit={add} className="rounded-2xl border border-amber-400/20 bg-[#0d1523] p-5 space-y-4"><h3 className="font-semibold">Register challenge</h3><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
    <Input label="Prop firm" value={form.firm} change={v=>setForm(f=>({...f,firm:v}))}/><Input label="Challenge / plan" value={form.name} change={v=>setForm(f=>({...f,name:v}))}/>
    <Input label="Advertised account size" type="number" value={form.size} change={v=>setForm(f=>({...f,size:v}))}/><Input label="Challenge fee" type="number" value={form.fee} change={v=>setForm(f=>({...f,fee:v}))}/><label className="text-xs text-slate-400">Pay fee from (matching currency)<select className={field} value={form.feeAccount} onChange={e=>setForm(f=>({...f,feeAccount:e.target.value}))}><option value="">Select account</option>{accounts.filter(a=>a.currency===form.currency).map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select><span className="block text-[10px] text-slate-500 mt-1">Required for a fee above zero. The fee is recorded once as an expense and linked to this challenge.</span></label>
