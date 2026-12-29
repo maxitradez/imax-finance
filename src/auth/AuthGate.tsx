@@ -191,51 +191,59 @@ function LandingPage({ onCreate, onLogin, onPage, onWorkspace }: { onCreate: () 
 
   return (
     <main className="min-h-screen overflow-hidden bg-[#080d16] text-slate-100">
-      <header className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
-        <a href="/" className="flex items-center gap-3" aria-label="iMax Finance home">
+      <header className="relative z-10 mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-5 sm:px-8">
+        <a href="/" className="flex shrink-0 items-center gap-3" aria-label="iMax Finance home">
           <span className="grid h-10 w-10 place-items-center rounded-xl border border-emerald-300/20 bg-emerald-300/10 text-emerald-300"><CircleDollarSign size={23} /></span>
           <span className="text-sm font-black tracking-[0.16em]">iMAX <span className="text-emerald-300">FINANCE</span></span>
         </a>
-        <nav className="flex items-center gap-2 sm:gap-3">
+        <nav className="hidden items-center gap-6 text-xs font-medium text-slate-300 lg:flex">
+          <a href="#home" className="hover:text-emerald-300">Home</a><a href="#how-it-works" className="hover:text-emerald-300">How it works</a><a href="#features" className="hover:text-emerald-300">Features</a><a href="#about" className="hover:text-emerald-300">About</a>
+        </nav>
+        <nav className="flex shrink-0 items-center gap-2 sm:gap-3">
           <button onClick={onLogin} className="rounded-xl px-3 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-white/5 hover:text-white">Log in</button>
           <button onClick={onCreate} className="rounded-xl bg-emerald-400 px-4 py-2.5 text-sm font-bold text-[#06130e] transition hover:bg-emerald-300">Get started <ArrowRight className="ml-1 inline" size={15} /></button>
         </nav>
       </header>
 
-      <section className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 pb-20 pt-14 sm:px-8 sm:pt-20 lg:grid-cols-[1.08fr_0.92fr] lg:gap-16 lg:pb-28">
+      <section id="home" className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 pb-16 pt-10 sm:px-8 sm:pt-14 lg:grid-cols-[0.92fr_1.08fr] lg:gap-10 lg:pb-20">
         <div className="pointer-events-none absolute -left-40 top-0 h-96 w-96 rounded-full bg-emerald-400/[0.07] blur-3xl" />
         <div className="relative">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-300/[0.07] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-200"><span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> Your financial life, in one place</div>
-          <h1 className="max-w-3xl text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">Take control of every part of your <span className="text-emerald-300">financial life.</span></h1>
-          <p className="mt-6 max-w-xl text-base leading-7 text-slate-400 sm:text-lg sm:leading-8">iMax Finance helps you organize your money, track your investments, manage trading finances and understand your progress — all from one private workspace.</p>
+          <a href="https://imax-solutions.pages.dev/" target="_blank" rel="noreferrer" className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-300/25 bg-emerald-300/[0.07] px-4 py-2 text-[11px] font-semibold tracking-wide text-emerald-200 transition hover:bg-emerald-300/[0.12]"><span className="grid h-6 w-6 place-items-center rounded-md bg-sky-500/15 text-sky-400 font-black">M</span> A product of iMax Solutions <ArrowRight size={12}/></a>
+          <h1 className="max-w-3xl text-4xl font-semibold leading-[1.04] tracking-tight sm:text-5xl lg:text-[4.25rem]">Your money. <span className="text-emerald-300">Your vision.</span> Your future.</h1>
+          <p className="mt-6 max-w-xl text-base leading-7 text-slate-400 sm:text-lg sm:leading-8">A focused financial workspace to organize your money, track your investments, manage trading finances and understand your progress — all in one place.</p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <button onClick={onCreate} className="rounded-xl bg-emerald-400 px-6 py-3.5 text-sm font-bold text-[#06130e] shadow-lg shadow-emerald-500/10 transition hover:-translate-y-0.5 hover:bg-emerald-300">Create your free account <ArrowRight className="ml-2 inline" size={16} /></button>
+            <button onClick={onCreate} className="rounded-xl bg-emerald-400 px-6 py-3.5 text-sm font-bold text-[#06130e] shadow-lg shadow-emerald-500/10 transition hover:-translate-y-0.5 hover:bg-emerald-300">Create your account <ArrowRight className="ml-2 inline" size={16} /></button>
             <button onClick={onLogin} className="rounded-xl border border-white/10 bg-white/[0.03] px-6 py-3.5 text-sm font-semibold text-slate-200 transition hover:bg-white/[0.07]">I already have an account</button>
           </div>
           <div className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-500"><span className="inline-flex items-center gap-1.5"><CheckCircle2 size={14} className="text-emerald-400" /> One organized workspace</span><span className="inline-flex items-center gap-1.5"><CheckCircle2 size={14} className="text-emerald-400" /> Your chosen base currency</span><span className="inline-flex items-center gap-1.5"><CheckCircle2 size={14} className="text-emerald-400" /> Private sign-in</span></div>
         </div>
 
-        <div className="relative mx-auto w-full max-w-lg">
-          <div className="absolute -inset-5 rounded-[2rem] bg-emerald-400/[0.08] blur-3xl" />
-          <div className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-[#0d1523] p-2 shadow-2xl shadow-black/40">
-            <img src="/imax-founder.webp" alt="iMax Finance founder speaking at a trading presentation" className="h-[420px] w-full rounded-[1.5rem] object-cover object-center sm:h-[500px]" />
-            <div className="absolute inset-x-2 bottom-2 rounded-b-[1.5rem] bg-gradient-to-t from-[#080d16] via-[#080d16]/90 to-transparent px-6 pb-6 pt-20">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-300">Built with purpose</p>
-              <p className="mt-2 text-xl font-semibold text-white">Your money deserves a clear system.</p>
-              <p className="mt-2 text-xs leading-6 text-slate-300">A focused workspace for every shilling, every asset and every move.</p>
+        <div className="relative mx-auto w-full max-w-2xl">
+          <div className="absolute -inset-6 rounded-[2rem] bg-emerald-400/[0.10] blur-3xl" />
+          <div className="relative min-h-[360px] overflow-hidden rounded-[2rem] border border-white/10 bg-[#101c2b] shadow-2xl shadow-black/50 sm:min-h-[500px]">
+            <img src="https://images.unsplash.com/photo-1755182740856-618bafd66566?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000" alt="Modern glass office tower representing financial ambition and progress" className="absolute inset-0 h-full w-full object-cover object-center" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#050b12] via-[#06101b]/25 to-[#06101b]/10" />
+            <div className="absolute inset-x-0 bottom-0 p-6 sm:p-8">
+              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-300/30 bg-[#07140f]/75 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200 backdrop-blur">Built by iMax Solutions</span>
+              <p className="mt-4 max-w-md text-2xl font-semibold leading-tight text-white sm:text-3xl">A clearer view of everything you're building.</p>
+              <p className="mt-3 max-w-sm text-sm leading-6 text-slate-200">One place for your everyday finances, assets and trading-related records.</p>
+            </div>
+            <div className="absolute right-5 top-5 rounded-2xl border border-white/20 bg-[#07111d]/70 px-4 py-3 backdrop-blur-md">
+              <div className="text-[10px] font-bold tracking-[0.18em] text-slate-300">iMAX</div><div className="text-sm font-black tracking-[0.12em] text-emerald-300">FINANCE</div>
             </div>
           </div>
+          <p className="mt-2 text-right text-[10px] text-slate-600">Architecture photo by Simon Clotour / Unsplash</p>
         </div>
       </section>
 
-      <section className="border-y border-white/[0.06] bg-white/[0.015]">
-        <div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-20">
+      <section id="features" className="border-y border-white/[0.06] bg-white/[0.015]">
+        <div id="how-it-works" className="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-20">
           <div className="max-w-2xl"><p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-300">One clear picture</p><h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Your finances are connected. Your tools should be too.</h2><p className="mt-4 text-sm leading-7 text-slate-400">From everyday spending to long-term assets, iMax Finance brings the important pieces together so you can make decisions with better context.</p></div>
           <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{features.map(({icon:Icon,title,body})=><article key={title} className="rounded-2xl border border-white/[0.07] bg-[#0d1523]/80 p-5 transition hover:border-emerald-300/20"><div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-300/10 text-emerald-300"><Icon size={19}/></div><h3 className="mt-5 text-sm font-semibold">{title}</h3><p className="mt-2 text-sm leading-6 text-slate-400">{body}</p></article>)}</div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-20">
+      <section id="about" className="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-20">
         <div className="rounded-3xl border border-emerald-300/15 bg-gradient-to-br from-emerald-300/[0.10] to-transparent p-7 sm:p-10 lg:flex lg:items-center lg:justify-between">
           <div><p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-300">Start with clarity</p><h2 className="mt-3 text-2xl font-semibold sm:text-3xl">Make every shilling count.</h2><p className="mt-3 max-w-xl text-sm leading-6 text-slate-400">Create your account and build a clearer view of where you are — and where you're going.</p></div>
           <button onClick={onCreate} className="mt-7 whitespace-nowrap rounded-xl bg-emerald-400 px-6 py-3.5 text-sm font-bold text-[#06130e] transition hover:bg-emerald-300 lg:mt-0">Get started <ChevronRight className="ml-1 inline" size={16}/></button>
@@ -244,7 +252,7 @@ function LandingPage({ onCreate, onLogin, onPage, onWorkspace }: { onCreate: () 
 
       <footer className="border-t border-white/[0.07]">
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-7 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <span className="font-bold tracking-[0.14em] text-slate-300">iMAX <span className="text-emerald-300">FINANCE</span></span>
+          <div className="flex flex-wrap items-center gap-3"><span className="font-bold tracking-[0.14em] text-slate-300">iMAX <span className="text-emerald-300">FINANCE</span></span><span className="text-[10px] text-slate-600">A product of <a className="text-sky-400 hover:text-sky-300" href="https://imax-solutions.pages.dev/" target="_blank" rel="noreferrer">iMax Solutions</a></span></div>
           <span>EVERY SHILLING. EVERY ASSET. EVERY MOVE.</span>
           <div className="flex flex-wrap gap-x-4 gap-y-2"><button onClick={() => onPage("how-it-works")} className="hover:text-emerald-300">How it works</button><button onClick={() => onPage("privacy")} className="hover:text-emerald-300">Privacy</button><button onClick={() => onPage("terms")} className="hover:text-emerald-300">Terms</button><button onClick={() => onPage("disclaimer")} className="hover:text-emerald-300">Disclaimer</button></div><span>© {new Date().getFullYear()} iMax Finance</span>
         </div>
