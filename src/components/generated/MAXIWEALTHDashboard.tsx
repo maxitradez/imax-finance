@@ -39,7 +39,8 @@ type Tx = {
   exchangeRate?: number | null;
   type: "income" | "expense" | "transfer";
 };
-const todayLocal = () => { const now = new Date(); return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };\nconst money = (n: number, currency = "KES") => new Intl.NumberFormat("en-KE", {
+const todayLocal = () => { const now = new Date(); return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const money = (n: number, currency = "KES") => new Intl.NumberFormat("en-KE", {
   style: "currency",
   currency,
   currencyDisplay: "code",
