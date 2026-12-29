@@ -4,7 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import {
   ArrowRight, BarChart3, BriefcaseBusiness, CheckCircle2, ChevronRight,
   CircleDollarSign, LayoutDashboard, LockKeyhole, ShieldCheck, Target,
-  TrendingUp, Wallet, X
+  TrendingUp, Wallet
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
 
