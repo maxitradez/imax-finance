@@ -51,11 +51,11 @@ export function LiabilitiesWorkspace() {
   const visible = items.filter(x => showArchived ? !x.is_active : x.is_active);
   const activeItems = items.filter(x => x.is_active);
   const activeDebtKES = activeItems.filter(x => x.currency === "KES").reduce((s,x) => s + x.outstanding_amount, 0);
-  const paidThisMonth = useMemo(() => {
-    const now = new Date();
-    const ym = now.toISOString().slice(0,7);
-    return payments.filter(p => p.payment_date.slice(0,7) === ym).reduce((s,p) => s + p.amount, 0);
-  }, [payments]);
+  const paidThisMonthKES = useMemo(() => {
+    const ym = new Date().toISOString().slice(0,7);
+    const kesLiabilityIds = new Set(items.filter(x => x.currency === "KES").map(x => x.id));
+    return payments.filter(p => kesLiabilityIds.has(p.liability_id) && p.payment_date.slice(0,7) === ym).reduce((s,p) => s + p.amount, 0);
+  }, [payments, items]);
 
   function openNew() {
     setEditing(null); setForm(blankForm); setError(""); setMessage(""); setShowForm(true);
@@ -138,7 +138,7 @@ export function LiabilitiesWorkspace() {
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
       <div className="rounded-2xl border border-white/[0.07] bg-[#0d1523] p-5"><div className="text-xs text-slate-500">Active liabilities</div><div className="text-2xl font-semibold mt-2">{activeItems.length}</div></div>
       <div className="rounded-2xl border border-white/[0.07] bg-[#0d1523] p-5"><div className="text-xs text-slate-500">Outstanding · KES</div><div className="text-2xl font-semibold mt-2 tabular-nums">{fmt(activeDebtKES,"KES")}</div></div>
-      <div className="rounded-2xl border border-white/[0.07] bg-[#0d1523] p-5"><div className="text-xs text-slate-500">Repayments this month</div><div className="text-2xl font-semibold mt-2 tabular-nums">{fmt(paidThisMonth,"KES")}</div><div className="text-[10px] text-slate-600 mt-1">KES equivalent not converted · raw sum</div></div>
+      <div className="rounded-2xl border border-white/[0.07] bg-[#0d1523] p-5"><div className="text-xs text-slate-500">Repayments this month · KES</div><div className="text-2xl font-semibold mt-2 tabular-nums">{fmt(paidThisMonthKES,"KES")}</div><div className="text-[10px] text-slate-600 mt-1">Other currencies shown on their own records</div></div>
     </div>
     {loading ? <div className="rounded-2xl border border-white/[0.07] bg-[#0d1523] p-10 text-center text-xs text-slate-500">Loading liabilities…</div> : visible.length === 0 ? <div className="rounded-2xl border border-white/[0.07] bg-[#0d1523] p-10 text-center"><CreditCard size={26} className="mx-auto text-slate-500"/><p className="text-sm text-slate-300 mt-3">{showArchived ? "No archived liabilities" : "No liabilities recorded"}</p><p className="text-xs text-slate-500 mt-1">{showArchived ? "Archived debts will appear here." : "Add a loan, credit balance or other amount you owe to start tracking it."}</p>{!showArchived && <button onClick={openNew} className="mt-4 text-xs font-semibold text-amber-300">Add your first liability →</button>}</div> : <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
       {visible.map(item => { const paid = Math.max(0,item.original_amount-item.outstanding_amount); const pct = item.original_amount > 0 ? Math.min(100,Math.round(paid/item.original_amount*100)) : 0; const history = payments.filter(p => p.liability_id === item.id); return <article key={item.id} className="rounded-2xl border border-white/[0.07] bg-[#0d1523] p-5">
