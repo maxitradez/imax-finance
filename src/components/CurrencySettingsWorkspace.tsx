@@ -3,7 +3,7 @@ import { supabase } from "../lib/supabase";
 import { RefreshCw, Save } from "lucide-react";
 
 type Rate = { id: string; base_currency: string; foreign_currency: string; rate: number; effective_date: string };
-const currencies = ["KES","USD","EUR","GBP","TZS","UGX","ZAR","NGN","GHS","AED","CAD","AUD","CHF","JPY","INR"];
+const currencies = ["KES","USD","EUR","GBP"];
 
 export function CurrencySettingsWorkspace() {
   const [base, setBase] = useState("KES");
