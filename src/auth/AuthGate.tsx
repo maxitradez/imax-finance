@@ -9,11 +9,11 @@ import {
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
 
 type InfoPage = "how-it-works" | "privacy" | "terms" | "disclaimer";
-type AuthView = "home" | "signin" | "signup" | InfoPage;
+type AuthView = "home" | "signin" | "signup" | "workspace" | InfoPage;
 
 function readAuthView(): AuthView {
   const value = new URLSearchParams(window.location.search).get("auth");
-  if (value === "signin" || value === "signup") return value;
+  if (value === "signin" || value === "signup" || value === "home" || value === "workspace") return value === "home" ? "home" : value;
   const page = new URLSearchParams(window.location.search).get("page");
   return page === "how-it-works" || page === "privacy" || page === "terms" || page === "disclaimer" ? page : "home";
 }
@@ -29,7 +29,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState("");
 
   function navigate(next: AuthView) {
-    const url = next === "home" ? "/" : next === "signin" || next === "signup" ? `/?auth=${next}` : `/?page=${next}`;
+    const url = next === "home" ? "/?auth=home" : next === "signin" || next === "signup" || next === "workspace" ? `/?auth=${next}` : `/?page=${next}`;
     window.history.pushState({}, "", url);
     setView(next);
     setError("");
@@ -171,7 +171,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-function LandingPage({ onCreate, onLogin, onPage }: { onCreate: () => void; onLogin: () => void; onPage: (page: AuthView) => void }) {
+function LandingPage({ onCreate, onLogin, onPage, onWorkspace }: { onCreate: () => void; onLogin: () => void; onPage: (page: AuthView) => void; onWorkspace?: () => void }) {
   const features = [
     { icon: Wallet, title: "Know where your money goes", body: "Keep accounts, income, expenses and budgets organized in one clear view." },
     { icon: TrendingUp, title: "Track your investments", body: "Record assets, valuations and progress as your portfolio changes." },
@@ -208,22 +208,14 @@ function LandingPage({ onCreate, onLogin, onPage }: { onCreate: () => void; onLo
         </div>
 
         <div className="relative mx-auto w-full max-w-lg">
-          <div className="absolute -inset-6 rounded-[2rem] bg-emerald-400/[0.06] blur-2xl" />
-          <div className="relative rounded-3xl border border-white/10 bg-[#0d1523] p-4 shadow-2xl shadow-black/40 sm:p-5">
-            <div className="flex items-center justify-between border-b border-white/[0.07] pb-4">
-              <div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Your overview</p><p className="mt-1 text-sm font-semibold">Financial command centre</p></div>
-              <span className="rounded-lg border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-[10px] text-emerald-300">Illustrative preview</span>
+          <div className="absolute -inset-5 rounded-[2rem] bg-emerald-400/[0.08] blur-3xl" />
+          <div className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-[#0d1523] p-2 shadow-2xl shadow-black/40">
+            <img src="/imax-founder.webp" alt="iMax Finance founder speaking at a trading presentation" className="h-[420px] w-full rounded-[1.5rem] object-cover object-center sm:h-[500px]" />
+            <div className="absolute inset-x-2 bottom-2 rounded-b-[1.5rem] bg-gradient-to-t from-[#080d16] via-[#080d16]/90 to-transparent px-6 pb-6 pt-20">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-300">Built with purpose</p>
+              <p className="mt-2 text-xl font-semibold text-white">Your money deserves a clear system.</p>
+              <p className="mt-2 text-xs leading-6 text-slate-300">A focused workspace for every shilling, every asset and every move.</p>
             </div>
-            <div className="mt-4 rounded-2xl border border-white/[0.07] bg-[#080d16] p-4">
-              <div className="flex items-center justify-between"><span className="text-xs text-slate-400">Net worth</span><LayoutDashboard size={16} className="text-emerald-300" /></div>
-              <div className="mt-2 text-3xl font-semibold tracking-tight">Your full picture</div>
-              <div className="mt-1 text-xs text-slate-500">Accounts · Investments · Liabilities</div>
-              <div className="mt-5 flex h-20 items-end gap-1.5">{[28,38,32,47,42,57,49,68,60,78,70,92,82,100,88,108,96,118,105,130].map((h,i)=><span key={i} className="flex-1 rounded-t-sm bg-gradient-to-t from-emerald-500/20 to-emerald-300/80" style={{height:`${h/1.3}%`}} />)}</div>
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-3">
-              {[{icon:Wallet,label:"Cash flow",sub:"Income & expenses"},{icon:TrendingUp,label:"Portfolio",sub:"Assets & valuations"},{icon:BriefcaseBusiness,label:"Trading",sub:"Broker & prop accounts"},{icon:Target,label:"Goals",sub:"Plans & progress"}].map(item=><div key={item.label} className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"><item.icon size={17} className="text-emerald-300" /><p className="mt-3 text-xs font-semibold">{item.label}</p><p className="mt-1 text-[10px] text-slate-500">{item.sub}</p></div>)}
-            </div>
-            <div className="mt-3 flex items-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3 py-2.5 text-[11px] text-slate-400"><ShieldCheck size={15} className="text-emerald-400" /> A private workspace for your financial records</div>
           </div>
         </div>
       </section>
@@ -246,7 +238,7 @@ function LandingPage({ onCreate, onLogin, onPage }: { onCreate: () => void; onLo
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-7 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-8">
           <span className="font-bold tracking-[0.14em] text-slate-300">iMAX <span className="text-emerald-300">FINANCE</span></span>
           <span>EVERY SHILLING. EVERY ASSET. EVERY MOVE.</span>
-          <span>© {new Date().getFullYear()} iMax Finance</span>
+          <div className="flex flex-wrap gap-x-4 gap-y-2"><button onClick={() => onPage("how-it-works")} className="hover:text-emerald-300">How it works</button><button onClick={() => onPage("privacy")} className="hover:text-emerald-300">Privacy</button><button onClick={() => onPage("terms")} className="hover:text-emerald-300">Terms</button><button onClick={() => onPage("disclaimer")} className="hover:text-emerald-300">Disclaimer</button></div><span>© {new Date().getFullYear()} iMax Finance</span>
         </div>
       </footer>
     </main>
