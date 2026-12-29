@@ -34,11 +34,14 @@ type Tx = {
   date: string;
   amount: number;
   currency: string;
+  relatedAmount?: number | null;
+  relatedCurrency?: string | null;
+  exchangeRate?: number | null;
   type: "income" | "expense" | "transfer";
 };
-const money = (n: number) => new Intl.NumberFormat("en-KE", {
+const money = (n: number, currency = "KES") => new Intl.NumberFormat("en-KE", {
   style: "currency",
-  currency: "KES",
+  currency,
   maximumFractionDigits: 2
 }).format(n);
 const navigation = [{
@@ -71,6 +74,9 @@ const navigation = [{
 }, {
   label: "Prop Firms",
   icon: ShieldCheck
+}, {
+  label: "Currency Settings",
+  icon: Settings2
 }] as const;
 export const MAXIWEALTHDashboard = () => {
   const [active, setActive] = useState<Tab>("Overview");
@@ -80,7 +86,9 @@ export const MAXIWEALTHDashboard = () => {
   const [accounts, setAccounts] = useState<AccountRecord[]>([]);
   const [portfolioValues, setPortfolioValues] = useState<AssetValueRecord[]>([]);
   const [liabilityBalances, setLiabilityBalances] = useState<LiabilityBalanceRecord[]>([]);
-  const [tradingAdjustments, setTradingAdjustments] = useState<{ account_id: string; adjustment_type: "profit" | "loss"; amount: number }[]>([]);\n  const [baseCurrency, setBaseCurrency] = useState("KES");\n  const [currencyRates, setCurrencyRates] = useState<{ base_currency: string; foreign_currency: string; rate: number; effective_date: string }[]>([]);
+  const [tradingAdjustments, setTradingAdjustments] = useState<{ account_id: string; adjustment_type: "profit" | "loss"; amount: number }[]>([]);
+  const [baseCurrency, setBaseCurrency] = useState("KES");
+  const [currencyRates, setCurrencyRates] = useState<{ base_currency: string; foreign_currency: string; rate: number; effective_date: string }[]>([]);
   const [showAddAccount, setShowAddAccount] = useState(false);
   const [showArchivedAccounts, setShowArchivedAccounts] = useState(false);
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
@@ -107,6 +115,7 @@ export const MAXIWEALTHDashboard = () => {
     accountId: "",
     toAccountId: "",
     amount: "",
+    destinationAmount: "",
     type: "expense" as Tx["type"],
     date: "2027-01-01"
   });
@@ -165,6 +174,9 @@ export const MAXIWEALTHDashboard = () => {
         date: item.transaction_date,
         amount: Number(item.amount),
         currency: item.currency || "KES",
+        relatedAmount: item.related_amount == null ? null : Number(item.related_amount),
+        relatedCurrency: item.related_currency || null,
+        exchangeRate: item.exchange_rate == null ? null : Number(item.exchange_rate),
         type: item.transaction_type === "income" ? "income" : item.transaction_type === "expense" ? "expense" : "transfer",
       })));
       setChallenges((challengeResult.data || []).map((item: any) => ({
@@ -244,7 +256,7 @@ export const MAXIWEALTHDashboard = () => {
         supabase!.from("liabilities").select("id, outstanding_amount, currency, is_active").eq("user_id", user.id),
         supabase!.from("trading_adjustments").select("account_id, adjustment_type, amount").eq("user_id", user.id),
         supabase!.from("accounts").select("id, name, account_type, institution, currency, opening_balance, is_active").eq("user_id", user.id).order("created_at", { ascending: true }),
-        supabase!.from("transactions").select("id, account_id, related_account_id, category_id, transaction_type, amount, currency, transaction_date, description").eq("user_id", user.id).order("transaction_date", { ascending: false }),
+        supabase!.from("transactions").select("id, account_id, related_account_id, category_id, transaction_type, amount, currency, related_amount, related_currency, exchange_rate, transaction_date, description").eq("user_id", user.id).order("transaction_date", { ascending: false }),
         supabase!.from("categories").select("id, name").eq("user_id", user.id),
       ]);
       if (!live) return;
@@ -270,6 +282,9 @@ export const MAXIWEALTHDashboard = () => {
         date: item.transaction_date,
         amount: Number(item.amount),
         currency: item.currency || "KES",
+        relatedAmount: item.related_amount == null ? null : Number(item.related_amount),
+        relatedCurrency: item.related_currency || null,
+        exchangeRate: item.exchange_rate == null ? null : Number(item.exchange_rate),
         type: item.transaction_type === "income" ? "income" : item.transaction_type === "expense" ? "expense" : "transfer",
       })));
     }
@@ -387,6 +402,9 @@ export const MAXIWEALTHDashboard = () => {
         transaction_type: form.type,
         amount,
         currency: sourceAccount.currency,
+        related_amount: form.type === "transfer" ? destinationAmount : null,
+        related_currency: form.type === "transfer" ? destinationAccount!.currency : null,
+        exchange_rate: form.type === "transfer" ? destinationAmount / amount : null,
         transaction_date: form.date,
         description: form.title.trim(),
       }).select("id").single();
@@ -522,7 +540,7 @@ export const MAXIWEALTHDashboard = () => {
             }))} className="mt-2 w-full rounded-xl bg-[#080d16] border border-white/[0.08] px-3 py-3 text-xs text-slate-100"><option>Other</option><option>Salary / wages</option><option>Business income</option><option>Trading</option><option>Food</option><option>Transport</option><option>Housing</option><option>Utilities</option><option>Shopping</option><option>Health</option><option>Education</option><option>Transfer</option></select></label><label className="text-xs text-slate-400">Account<select value={form.accountId} onChange={e => {
               const selected = accounts.find(a => a.id === e.target.value);
               setForm(f => ({ ...f, accountId: e.target.value, account: selected?.name || "" }));
-            }} className="mt-2 w-full rounded-xl bg-[#080d16] border border-white/[0.08] px-3 py-3 text-xs text-slate-100">{accounts.filter(a => a.is_active && (form.type === "transfer" || a.account_type !== "trading")).length ? accounts.filter(a => a.is_active && (form.type === "transfer" || a.account_type !== "trading")).map(a => <option key={a.id} value={a.id}>{a.name}</option>) : <option value="" disabled>No eligible active accounts — create one in Accounts first</option>}</select></label></div>{form.type === "transfer" && <label className="block text-xs text-slate-400 mt-4">Destination account<select required value={form.toAccountId} onChange={e => setForm(f => ({ ...f, toAccountId: e.target.value, destinationAmount: "" }))} className="mt-2 w-full rounded-xl bg-[#080d16] border border-white/[0.08] px-3 py-3 text-xs text-slate-100"><option value="">Select destination</option>{accounts.filter(a => a.is_active && a.id !== form.accountId).map(a => <option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</select><span className="block text-[10px] text-slate-500 mt-1">For different currencies, enter the amount that will arrive below. Both account balances will use their own currency.</span></label>}<label className="block text-xs text-slate-400 mt-4">Amount received ({accounts.find(a => a.id === form.toAccountId)?.currency || "destination currency"})<input required type="number" min="0.01" step="0.01" disabled={form.type !== "transfer" || !form.toAccountId || accounts.find(a => a.id === form.toAccountId)?.currency === accounts.find(a => a.id === form.accountId)?.currency} value={form.destinationAmount} onChange={e => setForm(f => ({...f,destinationAmount:e.target.value}))} placeholder={form.type === "transfer" && accounts.find(a => a.id === form.toAccountId)?.currency === accounts.find(a => a.id === form.accountId)?.currency ? "Same currency — matches amount sent" : "Enter destination amount"} className="mt-2 w-full rounded-xl bg-[#080d16] border border-white/[0.08] px-3 py-3 text-sm text-slate-100 disabled:opacity-50" /></label><label className="block text-xs text-slate-400 mt-4">Date<input required type="date" value={form.date} onChange={e => setForm(f => ({
+            }} className="mt-2 w-full rounded-xl bg-[#080d16] border border-white/[0.08] px-3 py-3 text-xs text-slate-100">{accounts.filter(a => a.is_active && (form.type === "transfer" || a.account_type !== "trading")).length ? accounts.filter(a => a.is_active && (form.type === "transfer" || a.account_type !== "trading")).map(a => <option key={a.id} value={a.id}>{a.name}</option>) : <option value="" disabled>No eligible active accounts — create one in Accounts first</option>}</select></label></div>{form.type === "transfer" && <label className="block text-xs text-slate-400 mt-4">Destination account<select required value={form.toAccountId} onChange={e => setForm(f => ({ ...f, toAccountId: e.target.value, destinationAmount: "" }))} className="mt-2 w-full rounded-xl bg-[#080d16] border border-white/[0.08] px-3 py-3 text-xs text-slate-100"><option value="">Select destination</option>{accounts.filter(a => a.is_active && a.id !== form.accountId).map(a => <option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</select><span className="block text-[10px] text-slate-500 mt-1">For different currencies, enter the amount that will arrive below. Both account balances will use their own currency.</span></label>}<label className="block text-xs text-slate-400 mt-4">Amount received ({accounts.find(a => a.id === form.toAccountId)?.currency || "destination currency"})<input required type="number" min="0.01" step="0.01" disabled={form.type !== "transfer" || !form.toAccountId || accounts.find(a => a.id === form.toAccountId)?.currency === accounts.find(a => a.id === form.accountId)?.currency} value={form.destinationAmount} onChange={e => setForm(f => ({...f,destinationAmount:e.target.value}))} placeholder={form.type === "transfer" && accounts.find(a => a.id === form.toAccountId)?.currency === accounts.find(a => a.id === form.accountId)?.currency ? "Same currency — matches amount sent" : "Enter destination amount"} className="mt-2 w-full rounded-xl bg-[#080d16] border border-white/[0.08] px-3 py-3 text-sm text-slate-100 disabled:opacity-50" /></label><label className="block text-xs text-slate-400 mt-4">Amount received ({accounts.find(a => a.id === form.toAccountId)?.currency || "destination currency"})<input required type="number" min="0.01" step="0.01" disabled={form.type !== "transfer" || !form.toAccountId || accounts.find(a => a.id === form.toAccountId)?.currency === accounts.find(a => a.id === form.accountId)?.currency} value={form.destinationAmount} onChange={e => setForm(f => ({...f,destinationAmount:e.target.value}))} placeholder="Enter destination amount" className="mt-2 w-full rounded-xl bg-[#080d16] border border-white/[0.08] px-3 py-3 text-xs text-slate-100 disabled:opacity-50" /></label><label className="block text-xs text-slate-400 mt-4">Date<input required type="date" value={form.date} onChange={e => setForm(f => ({
             ...f,
             date: e.target.value
           }))} className="mt-2 w-full rounded-xl bg-[#080d16] border border-white/[0.08] px-3 py-3 text-xs text-slate-100" /></label><div className="flex gap-3 mt-6"><button type="button" onClick={() => setShowAdd(false)} className="flex-1 rounded-xl border border-white/[0.1] py-3 text-xs text-slate-300">Cancel</button><button type="submit" disabled={savingTransaction || !accounts.some(a => a.is_active)} className="flex-1 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 disabled:cursor-not-allowed py-3 text-xs font-bold text-[#17130b]">{savingTransaction ? "Saving…" : "Save transaction"}</button></div><p className="text-[10px] text-slate-600 mt-3 text-center">Saved to your private iMax Finance account.</p></form></div>}
