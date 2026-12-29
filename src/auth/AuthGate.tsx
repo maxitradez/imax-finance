@@ -152,6 +152,14 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           <button type="button" onClick={() => navigate(view === "signin" ? "signup" : "signin")} className="text-emerald-300 font-semibold">{view === "signin" ? "Create account" : "Sign in"}</button>
         </p>
         <p className="text-[10px] leading-5 text-slate-600 text-center mt-6">Your financial workspace is private to your account.</p>
+        <p className="mt-3 text-center text-[10px] leading-5 text-slate-500">
+          {view === "signup" ? "By creating an account, you acknowledge our " : "Please review our "}
+          <button type="button" onClick={() => navigate("terms")} className="text-emerald-300 hover:text-emerald-200">Terms</button>
+          {" · "}
+          <button type="button" onClick={() => navigate("privacy")} className="text-emerald-300 hover:text-emerald-200">Privacy Policy</button>
+          {" · "}
+          <button type="button" onClick={() => navigate("disclaimer")} className="text-emerald-300 hover:text-emerald-200">Financial Disclaimer</button>
+        </p>
       </AuthShell>
     );
   }
