@@ -74,9 +74,6 @@ const navigation = [{
 }, {
   label: "Prop Firms",
   icon: ShieldCheck
-}, {
-  label: "Currency Settings",
-  icon: Settings2
 }] as const;
 export const MAXIWEALTHDashboard = () => {
   const [active, setActive] = useState<Tab>("Overview");
@@ -555,5 +552,5 @@ function TransactionRow({
 }) {
   const income = tx.type === "income",
     transfer = tx.type === "transfer";
-  return <div className="flex items-center gap-3 py-3 border-b border-white/[0.05] last:border-0"><div className={`w-9 h-9 rounded-xl flex items-center justify-center ${income ? "bg-emerald-400/10 text-emerald-300" : transfer ? "bg-sky-400/10 text-sky-300" : "bg-rose-400/10 text-rose-300"}`}>{income ? <ArrowDownLeft size={16} /> : transfer ? <ArrowLeftRight size={16} /> : <ArrowUpRight size={16} />}</div><div className="min-w-0 flex-1"><div className="text-xs font-medium truncate">{tx.title}</div><div className="text-[10px] text-slate-500 mt-1">{transfer ? `Transfer · ${tx.account} → ${tx.relatedAccount || "destination"} · ${tx.date}` : `${tx.category} · ${tx.account} · ${tx.date}`}</div></div><div className={`text-xs font-semibold tabular-nums ${income ? "text-emerald-300" : transfer ? "text-sky-300" : "text-slate-200"}`}>{income ? "+" : transfer ? "↔ " : "−"}{new Intl.NumberFormat("en-KE", { style: "currency", currency: tx.currency || "KES", maximumFractionDigits: 2 }).format(tx.amount)}</div></div>;
+  return <div className="flex items-center gap-3 py-3 border-b border-white/[0.05] last:border-0"><div className={`w-9 h-9 rounded-xl flex items-center justify-center ${income ? "bg-emerald-400/10 text-emerald-300" : transfer ? "bg-sky-400/10 text-sky-300" : "bg-rose-400/10 text-rose-300"}`}>{income ? <ArrowDownLeft size={16} /> : transfer ? <ArrowLeftRight size={16} /> : <ArrowUpRight size={16} />}</div><div className="min-w-0 flex-1"><div className="text-xs font-medium truncate">{tx.title}</div><div className="text-[10px] text-slate-500 mt-1">{transfer ? `Transfer · ${tx.account} → ${tx.relatedAccount || "destination"} · ${tx.date}${tx.relatedAmount != null && tx.relatedCurrency && tx.relatedCurrency !== tx.currency ? ` · Received ${new Intl.NumberFormat("en-KE", { style: "currency", currency: tx.relatedCurrency, maximumFractionDigits: 2 }).format(tx.relatedAmount)}` : ""}` : `${tx.category} · ${tx.account} · ${tx.date}`}</div></div><div className={`text-xs font-semibold tabular-nums ${income ? "text-emerald-300" : transfer ? "text-sky-300" : "text-slate-200"}`}>{income ? "+" : transfer ? "↔ " : "−"}{new Intl.NumberFormat("en-KE", { style: "currency", currency: tx.currency || "KES", maximumFractionDigits: 2 }).format(tx.amount)}</div></div>;
 }
