@@ -39,8 +39,17 @@ export function PropFirmsWorkspace(){
   setSaving(true);setError("");setNotice("");
   try{
    const {data:{user},error:u}=await supabase.auth.getUser();if(u||!user)throw u||new Error("Sign in again.");
-   const saved=await supabase.from("prop_firm_challenges").insert({user_id:user.id,firm_name:form.firm.trim(),challenge_name:form.name.trim()||null,challenge_type:"evaluation",account_size:size,fee_amount:fee,currency:form.currency,status:form.status,purchase_date:form.date,current_phase:form.phase,profit_target_pct:form.target?Number(form.target):null,max_daily_drawdown_pct:form.daily?Number(form.daily):null,max_total_drawdown_pct:form.max?Number(form.max):null}).select("*").single();
-   if(saved.error)throw saved.error;
+   let feeTransactionId:string|null=null;
+   if(fee>0&&feeAccount){
+    let cat=await supabase.from("categories").select("id").eq("user_id",user.id).eq("name","Prop Firm Fees").eq("kind","expense").maybeSingle();
+    if(cat.error)throw cat.error;
+    let categoryId=cat.data?.id;
+    if(!categoryId){const made=await supabase.from("categories").insert({user_id:user.id,name:"Prop Firm Fees",kind:"expense"}).select("id").single();if(made.error)throw made.error;categoryId=made.data.id;}
+    const tx=await supabase.from("transactions").insert({user_id:user.id,account_id:feeAccount.id,category_id:categoryId,transaction_type:"expense",amount:fee,currency:feeAccount.currency,transaction_date:form.date,description:"Prop firm challenge fee - "+form.firm.trim()}).select("id").single();
+    if(tx.error)throw tx.error;feeTransactionId=tx.data.id;
+   }
+   const saved=await supabase.from("prop_firm_challenges").insert({user_id:user.id,firm_name:form.firm.trim(),challenge_name:form.name.trim()||null,challenge_type:"evaluation",account_size:size,fee_amount:fee,currency:form.currency,status:form.status,purchase_date:form.date,current_phase:form.phase,profit_target_pct:form.target?Number(form.target):null,max_daily_drawdown_pct:form.daily?Number(form.daily):null,max_total_drawdown_pct:form.max?Number(form.max):null,purchase_transaction_id:feeTransactionId}).select("*").single();
+   if(saved.error){if(feeTransactionId)await supabase.from("transactions").delete().eq("user_id",user.id).eq("id",feeTransactionId);throw saved.error;}
    const ev=await supabase.from("prop_firm_events").insert({user_id:user.id,challenge_id:saved.data.id,event_type:"created",to_status:form.status,event_date:form.date,note:"Challenge registered"});
    if(ev.error)throw ev.error;
    setRows(old=>[{...saved.data,account_size:Number(saved.data.account_size),fee_amount:Number(saved.data.fee_amount)},...old]);setShow(false);setNotice("Challenge saved. Advertised capital remains separate from personal assets.");
