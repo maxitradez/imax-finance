@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { supabase } from "../../lib/supabase";
+import { supabase } from "../lib/supabase";
 import { Plus, TrendingUp, BriefcaseBusiness, X } from "lucide-react";
 
 type Asset = { id: string; name: string; asset_type: string; currency: string; purchase_value: number; current_value: number; valuation_date: string | null; notes: string | null; is_active: boolean; };
