@@ -107,7 +107,7 @@ export function PropFirmsWorkspace(){
    if(updated.error){setNotice("Refund was recorded, but the challenge status could not be refreshed. Reload to confirm.");}
    const ev=await supabase.from("prop_firm_events").insert({user_id:user.id,challenge_id:refundFor.id,event_type:"note",from_status:fullyRefunded?refundFor.status:null,to_status:fullyRefunded?"refunded":null,event_date:refund.date,note:(fullyRefunded?"Challenge fully refunded. ":"Partial fee refund received: ")+money(amount,refund.currency)});
    if(ev.error)setNotice("Refund was saved. Timeline entry could not be added; the refund remains in Refund History.");
-   setRefunds(old=>[{...saved.data,amount:Number(saved.data.amount)},...old]);setLinkedTransactions(old=>[...old,{id:saved.data.transaction_id,amount:Number(tx.data?.id?amount:amount),currency:refund.currency,transaction_type:"income"}]);
+   setRefunds(old=>[{...saved.data,amount:Number(saved.data.amount)},...old]);setLinkedTransactions(old=>[...old,{id:saved.data.transaction_id,amount,currency:refund.currency,transaction_type:"income"}]);
    if(fullyRefunded)setRows(old=>old.map(x=>x.id===refundFor.id?{...x,status:"refunded"}:x));
    setEvents(old=>[{id:crypto.randomUUID(),challenge_id:refundFor.id,event_type:"note",from_status:fullyRefunded?refundFor.status:null,to_status:fullyRefunded?"refunded":null,event_date:refund.date,note:(fullyRefunded?"Challenge fully refunded. ":"Partial fee refund received: ")+money(amount,refund.currency)},...old]);
    setRefundFor(null);setRefund({amount:"",currency:"USD",date:new Date().toISOString().slice(0,10),account:"",note:""});
