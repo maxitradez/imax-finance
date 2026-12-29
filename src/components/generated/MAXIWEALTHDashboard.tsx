@@ -404,7 +404,7 @@ export const MAXIWEALTHDashboard = () => {
      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">{[{
               title: "Total net worth",
               value: money(netWorthTotals.netWorthKES),
-              sub: "KES cash + investments − liabilities",
+              sub: "KES account balances + investments − liabilities",
               icon: Wallet,
               accent: "text-amber-300"
             }, {
