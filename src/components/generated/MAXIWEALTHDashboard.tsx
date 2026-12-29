@@ -112,7 +112,10 @@ export const MAXIWEALTHDashboard = () => {
         return;
       }
 
-      setAccounts((accountResult.data || []).map((item: any) => ({ ...item, opening_balance: Number(item.opening_balance) } as AccountRecord)));
+      const loadedAccounts = (accountResult.data || []).map((item: any) => ({ ...item, opening_balance: Number(item.opening_balance) } as AccountRecord));
+      setAccounts(loadedAccounts);
+      const firstActiveAccount = loadedAccounts.find(a => a.is_active);
+      setForm(current => firstActiveAccount && !loadedAccounts.some(a => a.is_active && a.name === current.account) ? { ...current, account: firstActiveAccount.name } : current);
       const accountNames = new Map((accountResult.data || []).map((item: any) => [item.id, item.name]));
       const categories = new Map((categoryResult.data || []).map((item: any) => [item.id, item.name]));
       setTransactions((txResult.data || []).map((item: any) => ({
