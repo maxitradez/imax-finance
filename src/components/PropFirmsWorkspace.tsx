@@ -5,7 +5,7 @@ import { Plus, History, X } from "lucide-react";
 type Status = "planned"|"purchased"|"phase_1"|"phase_2"|"verification"|"funded"|"failed"|"breached"|"refunded"|"expired"|"cancelled";
 type Challenge = {id:string;firm_name:string;challenge_name:string|null;account_size:number;fee_amount:number;currency:string;status:Status;current_phase:string|null;purchase_date:string|null;profit_target_pct:number|null;max_daily_drawdown_pct:number|null;max_total_drawdown_pct:number|null};
 type Funded = {id:string;challenge_id:string;firm_name:string;account_size:number;currency:string;status:string;funded_date:string|null};
-type Payout = {id:string;funded_account_id:string;amount:number;currency:string;payout_date:string;transaction_id:string|null;note:string|null};
+type Payout = {id:string;funded_account_id:string;amount:number;currency:string;payout_date:string;status:string;transaction_id:string|null;note:string|null};
 const options:Status[]=["planned","purchased","phase_1","phase_2","verification","funded","failed","breached","refunded","expired","cancelled"];
 const pretty=(s:string)=>s.replaceAll("_"," ").replace(/\b\w/g,x=>x.toUpperCase());
 const money=(n:number,c:string)=>new Intl.NumberFormat("en-US",{style:"currency",currency:c,maximumFractionDigits:2}).format(n);
