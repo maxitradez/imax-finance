@@ -65,6 +65,8 @@ export const MAXIWEALTHDashboard = () => {
   const [search, setSearch] = useState("");
   const [dbLoading, setDbLoading] = useState(true);
   const [dbError, setDbError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+  const [savingTransaction, setSavingTransaction] = useState(false);
   const [form, setForm] = useState({
     title: "",
     category: "Other",
@@ -145,6 +147,8 @@ export const MAXIWEALTHDashboard = () => {
       return;
     }
     setDbError("");
+    setSuccessMessage("");
+    setSavingTransaction(true);
     try {
       const { data: { user }, error: userError } = await supabase.auth.getUser();
       if (userError || !user) throw userError || new Error("Please sign in again.");
@@ -184,8 +188,11 @@ export const MAXIWEALTHDashboard = () => {
       setForm({ title: "", category: "Other", account: "Cash", amount: "", type: "expense", date: "2027-01-01" });
       setShowAdd(false);
       setActive("Transactions");
+      setSuccessMessage("Transaction saved successfully.");
     } catch (err) {
       setDbError(err instanceof Error ? err.message : "Could not save this transaction.");
+    } finally {
+      setSavingTransaction(false);
     }
   };
   const submitChallenge = async (e: React.FormEvent) => {
@@ -242,6 +249,7 @@ export const MAXIWEALTHDashboard = () => {
     <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-7"><div><div className="text-xs uppercase tracking-[0.16em] text-amber-400/80 font-semibold">Your money, made visible</div><h2 className="text-2xl sm:text-3xl font-semibold tracking-tight mt-2">Know where you stand.</h2><p className="text-sm text-slate-500 mt-2">A clear picture of every shilling, every asset and every move.</p></div><div className="text-xs text-slate-500 flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-amber-400" /> Tracking from 01 Jan 2027</div></div>
     <div className="rounded-xl border border-emerald-400/15 bg-emerald-400/[0.045] px-4 py-3 flex gap-3 items-start mb-6"><ShieldCheck size={17} className="text-emerald-300 mt-0.5 shrink-0" /><div className="text-xs leading-5 text-slate-400"><span className="text-emerald-200 font-semibold">Secure account connected · </span>Transactions and prop challenge records are saved to your private account. Other financial modules are still being connected.</div></div>
     {dbError && <div role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/10 px-4 py-3 mb-5 text-xs text-rose-200">{dbError}</div>}
+    {successMessage && <div role="status" aria-live="polite" className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.08] px-4 py-3 mb-5 text-xs text-emerald-200"><span className="font-semibold">Success · </span>{successMessage}</div>}
     {dbLoading && <div className="text-xs text-slate-500 mb-4">Loading your saved financial records…</div>}
     {active === "Overview" && <>
      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">{[{
@@ -340,7 +348,7 @@ export const MAXIWEALTHDashboard = () => {
             }))} className="mt-2 w-full rounded-xl bg-[#080d16] border border-white/[0.08] px-3 py-3 text-xs text-slate-100"><option>Cash</option><option>M-Pesa</option><option>Bank</option><option>Savings</option><option>Investment account</option></select></label></div><label className="block text-xs text-slate-400 mt-4">Date<input required type="date" value={form.date} onChange={e => setForm(f => ({
             ...f,
             date: e.target.value
-          }))} className="mt-2 w-full rounded-xl bg-[#080d16] border border-white/[0.08] px-3 py-3 text-xs text-slate-100" /></label><div className="flex gap-3 mt-6"><button type="button" onClick={() => setShowAdd(false)} className="flex-1 rounded-xl border border-white/[0.1] py-3 text-xs text-slate-300">Cancel</button><button type="submit" className="flex-1 rounded-xl bg-amber-400 hover:bg-amber-300 py-3 text-xs font-bold text-[#17130b]">Save transaction</button></div><p className="text-[10px] text-slate-600 mt-3 text-center">Saved to your private iMax Finance account.</p></form></div>}
+          }))} className="mt-2 w-full rounded-xl bg-[#080d16] border border-white/[0.08] px-3 py-3 text-xs text-slate-100" /></label><div className="flex gap-3 mt-6"><button type="button" onClick={() => setShowAdd(false)} className="flex-1 rounded-xl border border-white/[0.1] py-3 text-xs text-slate-300">Cancel</button><button type="submit" disabled={savingTransaction} className="flex-1 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 disabled:cursor-not-allowed py-3 text-xs font-bold text-[#17130b]">{savingTransaction ? "Saving…" : "Save transaction"}</button></div><p className="text-[10px] text-slate-600 mt-3 text-center">Saved to your private iMax Finance account.</p></form></div>}
  </div>;
 };
 function TransactionRow({
