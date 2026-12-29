@@ -199,17 +199,19 @@ export const MAXIWEALTHDashboard = () => {
     async function refreshBalanceModules() {
       const { data: { user }, error } = await supabase!.auth.getUser();
       if (error || !user) return;
-      const [assetsResult, liabilitiesResult] = await Promise.all([
+      const [assetsResult, liabilitiesResult, tradingAdjustmentResult] = await Promise.all([
         supabase!.from("assets").select("id, current_value, currency, is_active").eq("user_id", user.id),
         supabase!.from("liabilities").select("id, outstanding_amount, currency, is_active").eq("user_id", user.id),
+        supabase!.from("trading_adjustments").select("account_id, adjustment_type, amount").eq("user_id", user.id),
       ]);
       if (!live) return;
-      if (assetsResult.error || liabilitiesResult.error) {
-        setDbError(assetsResult.error?.message || liabilitiesResult.error?.message || "Could not refresh your net worth.");
+      if (assetsResult.error || liabilitiesResult.error || tradingAdjustmentResult.error) {
+        setDbError(assetsResult.error?.message || liabilitiesResult.error?.message || tradingAdjustmentResult.error?.message || "Could not refresh your net worth.");
         return;
       }
       setPortfolioValues((assetsResult.data || []).map((item: any) => ({ ...item, current_value: Number(item.current_value) } as AssetValueRecord)));
       setLiabilityBalances((liabilitiesResult.data || []).map((item: any) => ({ ...item, outstanding_amount: Number(item.outstanding_amount) } as LiabilityBalanceRecord)));
+      setTradingAdjustments((tradingAdjustmentResult.data || []).map((item: any) => ({ ...item, amount: Number(item.amount) })));
     }
     void refreshBalanceModules();
     return () => { live = false; };
