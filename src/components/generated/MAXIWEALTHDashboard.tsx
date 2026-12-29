@@ -199,7 +199,7 @@ export const MAXIWEALTHDashboard = () => {
       if (!user) return;
       const [pref, rates] = await Promise.all([
         supabase.from("user_preferences").select("base_currency").eq("user_id", user.id).maybeSingle(),
-        supabase.from("user_currency_rates").select("base_currency,foreign_currency,rate,effective_date").eq("user_id", user.id).order("effective_date", { ascending: false })
+        supabase.from("user_currency_rates").select("base_currency,foreign_currency,rate,effective_date").eq("user_id", user.id).lte("effective_date", new Date().toISOString().slice(0, 10)).order("effective_date", { ascending: false })
       ]);
       if (!live) return;
       if (pref.error || rates.error) {
