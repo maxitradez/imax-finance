@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { LockKeyhole, LogOut, ShieldCheck } from "lucide-react";
+import { LockKeyhole, ShieldCheck } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
 
 type AuthMode = "signin" | "signup";
@@ -78,13 +78,6 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     }
   }
 
-  async function handleSignOut() {
-    if (!supabase) return;
-    const { error: signOutError } = await supabase.auth.signOut();
-    if (signOutError) setError(signOutError.message);
-    else setSession(null);
-  }
-
   if (loading) {
     return <div className="min-h-screen bg-[#080d16] text-slate-300 grid place-items-center text-sm">Checking your secure session…</div>;
   }
@@ -133,12 +126,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
 
 
-  return (
-    <>
-      {children}
-      <button onClick={handleSignOut} className="fixed right-3 bottom-20 lg:bottom-5 z-[60] rounded-xl border border-white/10 bg-[#111c2c] px-3 py-2 text-[11px] text-slate-300 shadow-lg flex items-center gap-2"><LogOut size={14} /> Sign out</button>
-    </>
-  );
+  return <>{children}</>;
 }
 
 function AuthShell({ children }: { children: React.ReactNode }) {
