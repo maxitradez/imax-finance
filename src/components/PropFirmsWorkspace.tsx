@@ -3,7 +3,7 @@ import { supabase } from "../lib/supabase";
 import { Plus, History, X } from "lucide-react";
 
 type Status = "planned"|"purchased"|"phase_1"|"phase_2"|"verification"|"funded"|"failed"|"breached"|"refunded"|"expired"|"cancelled";
-type Challenge = {id:string;firm_name:string;challenge_name:string|null;account_size:number;fee_amount:number;currency:string;status:Status;current_phase:string|null;purchase_date:string|null;profit_target_pct:number|null;max_daily_drawdown_pct:number|null;max_total_drawdown_pct:number|null};
+type Challenge = {id:string;firm_name:string;challenge_name:string|null;account_size:number;fee_amount:number;currency:string;status:Status;current_phase:string|null;purchase_date:string|null;purchase_transaction_id:string|null;profit_target_pct:number|null;max_daily_drawdown_pct:number|null;max_total_drawdown_pct:number|null};
 type Funded = {id:string;challenge_id:string;firm_name:string;account_size:number;currency:string;status:string;funded_date:string|null};
 type Payout = {id:string;funded_account_id:string;amount:number;currency:string;payout_date:string;status:string;transaction_id:string|null;note:string|null};
 type Refund = {id:string;challenge_id:string;amount:number;currency:string;refund_date:string;transaction_id:string;note:string|null};
@@ -65,7 +65,7 @@ export function PropFirmsWorkspace(){
    if(saved.error){if(feeTransactionId)await supabase.from("transactions").delete().eq("user_id",user.id).eq("id",feeTransactionId);throw saved.error;}
    const ev=await supabase.from("prop_firm_events").insert({user_id:user.id,challenge_id:saved.data.id,event_type:"created",to_status:form.status,event_date:form.date,note:"Challenge registered"});
    if(ev.error)throw ev.error;
-   setRows(old=>[{...saved.data,account_size:Number(saved.data.account_size),fee_amount:Number(saved.data.fee_amount)},...old]);setShow(false);setNotice("Challenge saved. Advertised capital remains separate from personal assets.");
+   setRows(old=>[{...saved.data,account_size:Number(saved.data.account_size),fee_amount:Number(saved.data.fee_amount)},...old]);if(feeTransactionId)setLinkedTransactions(old=>[...old,{id:feeTransactionId!,amount:fee,currency:form.currency,transaction_type:"expense"}]);setShow(false);setNotice("Challenge saved. Advertised capital remains separate from personal assets.");
    setForm({firm:"",name:"",size:"",fee:"0",currency:"USD",status:"purchased",date:new Date().toISOString().slice(0,10),target:"",daily:"",max:"",phase:"Phase 1",feeAccount:""});
   }catch(x){setError(x instanceof Error?x.message:"Could not save challenge.");}finally{setSaving(false);}
  };
@@ -107,7 +107,7 @@ export function PropFirmsWorkspace(){
    if(updated.error){setNotice("Refund was recorded, but the challenge status could not be refreshed. Reload to confirm.");}
    const ev=await supabase.from("prop_firm_events").insert({user_id:user.id,challenge_id:refundFor.id,event_type:"note",from_status:fullyRefunded?refundFor.status:null,to_status:fullyRefunded?"refunded":null,event_date:refund.date,note:(fullyRefunded?"Challenge fully refunded. ":"Partial fee refund received: ")+money(amount,refund.currency)});
    if(ev.error)setNotice("Refund was saved. Timeline entry could not be added; the refund remains in Refund History.");
-   setRefunds(old=>[{...saved.data,amount:Number(saved.data.amount)},...old]);
+   setRefunds(old=>[{...saved.data,amount:Number(saved.data.amount)},...old]);setLinkedTransactions(old=>[...old,{id:saved.data.transaction_id,amount:Number(tx.data?.id?amount:amount),currency:refund.currency,transaction_type:"income"}]);
    if(fullyRefunded)setRows(old=>old.map(x=>x.id===refundFor.id?{...x,status:"refunded"}:x));
    setEvents(old=>[{id:crypto.randomUUID(),challenge_id:refundFor.id,event_type:"note",from_status:fullyRefunded?refundFor.status:null,to_status:fullyRefunded?"refunded":null,event_date:refund.date,note:(fullyRefunded?"Challenge fully refunded. ":"Partial fee refund received: ")+money(amount,refund.currency)},...old]);
    setRefundFor(null);setRefund({amount:"",currency:"USD",date:new Date().toISOString().slice(0,10),account:"",note:""});
@@ -126,12 +126,12 @@ export function PropFirmsWorkspace(){
    const tx=await supabase.from("transactions").insert({user_id:user.id,account_id:account.id,category_id:catId,transaction_type:"income",amount,currency:account.currency,transaction_date:pay.date,description:"Prop firm payout - "+payFor.firm_name}).select("id").single();if(tx.error)throw tx.error;
    const saved=await supabase.from("prop_firm_payouts").insert({user_id:user.id,funded_account_id:payFor.id,amount,currency:pay.currency,payout_date:pay.date,status:"received",transaction_id:tx.data.id,note:pay.note.trim()||null}).select("*").single();
    if(saved.error){await supabase.from("transactions").delete().eq("user_id",user.id).eq("id",tx.data.id);throw saved.error;}
-   setPayouts(old=>[{...saved.data,amount:Number(saved.data.amount)},...old]);setPayFor(null);setNotice("Payout saved once as personal income and linked to its transaction.");
+   setPayouts(old=>[{...saved.data,amount:Number(saved.data.amount)},...old]);setLinkedTransactions(old=>[...old,{id:tx.data.id,amount,currency:pay.currency,transaction_type:"income"}]);setPayFor(null);setNotice("Payout saved once as personal income and linked to its transaction.");
   }catch(x){setError(x instanceof Error?x.message:"Could not record payout.");}finally{setSaving(false);}
  };
- const txById=new Map(linkedTransactions.map(x=>[x.id,x]));
+ const txById=new Map<string,typeof linkedTransactions[number]>(linkedTransactions.map(x=>[x.id,x] as const));
  const feeTotals:Record<string,number>={};
- rows.forEach(challenge=>{const tx=(challenge as any).purchase_transaction_id?txById.get((challenge as any).purchase_transaction_id):undefined;if(tx?.transaction_type==="expense")feeTotals[tx.currency]=(feeTotals[tx.currency]||0)+tx.amount;});
+ rows.forEach(challenge=>{const tx=challenge.purchase_transaction_id?txById.get(challenge.purchase_transaction_id):undefined;if(tx?.transaction_type==="expense")feeTotals[tx.currency]=(feeTotals[tx.currency]||0)+tx.amount;});
  refunds.forEach(refund=>{const tx=txById.get(refund.transaction_id);if(tx?.transaction_type==="income")feeTotals[tx.currency]=(feeTotals[tx.currency]||0)-tx.amount;});
  Object.keys(feeTotals).forEach(currency=>{feeTotals[currency]=Math.max(0,feeTotals[currency]);});
  const payoutTotals:Record<string,number>={};
