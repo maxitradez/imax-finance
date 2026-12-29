@@ -22,7 +22,7 @@ export function CurrencySettingsWorkspace() {
     if (authError || !user) { setError(authError?.message || "Please sign in again."); setLoading(false); return; }
     const [pref, fx] = await Promise.all([
       supabase.from("user_preferences").select("base_currency").eq("user_id", user.id).maybeSingle(),
-      supabase.from("user_currency_rates").select("id,base_currency,foreign_currency,rate,effective_date").eq("user_id", user.id).order("foreign_currency")
+      supabase.from("user_currency_rates").select("id,base_currency,foreign_currency,rate,effective_date").eq("user_id", user.id).order("foreign_currency").order("effective_date", { ascending: false })
     ]);
     if (pref.error || fx.error) { setError(pref.error?.message || fx.error?.message || "Could not load currency settings."); setLoading(false); return; }
     const chosen = pref.data?.base_currency?.trim() || "KES";
@@ -59,7 +59,7 @@ export function CurrencySettingsWorkspace() {
       const { error: saveError } = await supabase.from("user_currency_rates").upsert({
         user_id: user.id, base_currency: base, foreign_currency: foreign,
         rate: value, effective_date: rateDate, updated_at: new Date().toISOString()
-      }, { onConflict: "user_id,base_currency,foreign_currency" });
+      }, { onConflict: "user_id,base_currency,foreign_currency,effective_date" });
       if (saveError) throw saveError;
       setSuccess("Exchange rate saved.");
       setRateValue("");
