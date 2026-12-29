@@ -5,8 +5,9 @@ import { GoalsWorkspace } from "../GoalsWorkspace";
 import { LiabilitiesWorkspace } from "../LiabilitiesWorkspace";
 import { PropFirmsWorkspace } from "../PropFirmsWorkspace";
 import { ReportsWorkspace } from "../ReportsWorkspace";
+import { BudgetsWorkspace } from "../BudgetsWorkspace";
 import { Activity, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BarChart3, Bell, BriefcaseBusiness, CalendarDays, ChevronDown, CircleDollarSign, FileText, Goal, LayoutDashboard, Landmark, Menu, Plus, ReceiptText, Search, Settings2, ShieldCheck, TrendingUp, Wallet, X, PiggyBank, CreditCard, LogOut } from "lucide-react";
-type Tab = "Overview" | "Transactions" | "Portfolio" | "Accounts" | "Goals" | "Liabilities" | "Reports" | "Prop Firms";
+type Tab = "Overview" | "Transactions" | "Portfolio" | "Accounts" | "Goals" | "Liabilities" | "Budgets" | "Reports" | "Prop Firms";
 type ChallengeStatus = "planned" | "purchased" | "phase_1" | "phase_2" | "verification" | "funded" | "failed" | "breached" | "refunded" | "expired" | "cancelled";
 type AccountRecord = { id: string; name: string; account_type: string; institution: string | null; currency: string; opening_balance: number; is_active: boolean; };
 type AssetValueRecord = { id: string; current_value: number; currency: string; is_active: boolean; };
@@ -56,6 +57,9 @@ const navigation = [{
 }, {
   label: "Liabilities",
   icon: CreditCard
+}, {
+  label: "Budgets",
+  icon: PiggyBank
 }, {
   label: "Reports",
   icon: BarChart3
@@ -424,6 +428,7 @@ export const MAXIWEALTHDashboard = () => {
     {active === "Portfolio" && <PortfolioWorkspace />}
     {active === "Goals" && <GoalsWorkspace />}
     {active === "Liabilities" && <LiabilitiesWorkspace />}
+    {active === "Budgets" && <BudgetsWorkspace transactions={transactions} />}
     {active === "Reports" && <ReportsWorkspace transactions={transactions} />}
    </div>
   </main>
