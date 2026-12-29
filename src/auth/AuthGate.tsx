@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import {
   ArrowRight, BarChart3, BriefcaseBusiness, CheckCircle2, ChevronRight,
-  CircleDollarSign, LayoutDashboard, LockKeyhole, ShieldCheck, Target,
+  LayoutDashboard, LockKeyhole, ShieldCheck, Target,
   TrendingUp, Wallet
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
@@ -193,7 +193,7 @@ function LandingPage({ onCreate, onLogin, onPage, onWorkspace }: { onCreate: () 
     <main className="min-h-screen overflow-hidden bg-[#080d16] text-slate-100">
       <header className="relative z-10 mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-5 sm:px-8">
         <a href="/" className="flex shrink-0 items-center gap-3" aria-label="iMax Finance home">
-          <span className="grid h-10 w-10 place-items-center rounded-xl border border-emerald-300/20 bg-emerald-300/10 text-emerald-300"><CircleDollarSign size={23} /></span>
+          <span className="grid h-10 w-10 place-items-center overflow-hidden rounded-xl border border-sky-400/20 bg-white/[0.04] p-1.5"><img src="/imax-solutions-mark.svg" alt="iMax Solutions logo" className="h-full w-full object-contain" /></span>
           <span className="text-sm font-black tracking-[0.16em]">iMAX <span className="text-emerald-300">FINANCE</span></span>
         </a>
         <nav className="hidden items-center gap-6 text-xs font-medium text-slate-300 lg:flex">
@@ -338,7 +338,7 @@ function PublicInfoPage({ page, onNavigate, onCreate, onLogin }: { page: InfoPag
     <main className="min-h-screen bg-[#080d16] text-slate-100">
       <header className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-5 py-5 sm:px-8">
         <button onClick={() => onNavigate("home")} className="flex items-center gap-3 text-left">
-          <span className="grid h-10 w-10 place-items-center rounded-xl border border-emerald-300/20 bg-emerald-300/10 text-emerald-300"><CircleDollarSign size={23} /></span>
+          <span className="grid h-10 w-10 place-items-center overflow-hidden rounded-xl border border-sky-400/20 bg-white/[0.04] p-1.5"><img src="/imax-solutions-mark.svg" alt="iMax Solutions logo" className="h-full w-full object-contain" /></span>
           <span className="text-sm font-black tracking-[0.16em]">iMAX <span className="text-emerald-300">FINANCE</span></span>
         </button>
         <div className="flex items-center gap-2">
