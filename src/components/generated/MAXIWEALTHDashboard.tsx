@@ -199,19 +199,39 @@ export const MAXIWEALTHDashboard = () => {
     async function refreshBalanceModules() {
       const { data: { user }, error } = await supabase!.auth.getUser();
       if (error || !user) return;
-      const [assetsResult, liabilitiesResult, tradingAdjustmentResult] = await Promise.all([
+      const [assetsResult, liabilitiesResult, tradingAdjustmentResult, accountResult, txResult, categoryResult] = await Promise.all([
         supabase!.from("assets").select("id, current_value, currency, is_active").eq("user_id", user.id),
         supabase!.from("liabilities").select("id, outstanding_amount, currency, is_active").eq("user_id", user.id),
         supabase!.from("trading_adjustments").select("account_id, adjustment_type, amount").eq("user_id", user.id),
+        supabase!.from("accounts").select("id, name, account_type, institution, currency, opening_balance, is_active").eq("user_id", user.id).order("created_at", { ascending: true }),
+        supabase!.from("transactions").select("id, account_id, related_account_id, category_id, transaction_type, amount, currency, transaction_date, description").eq("user_id", user.id).order("transaction_date", { ascending: false }),
+        supabase!.from("categories").select("id, name").eq("user_id", user.id),
       ]);
       if (!live) return;
-      if (assetsResult.error || liabilitiesResult.error || tradingAdjustmentResult.error) {
-        setDbError(assetsResult.error?.message || liabilitiesResult.error?.message || tradingAdjustmentResult.error?.message || "Could not refresh your net worth.");
+      if (assetsResult.error || liabilitiesResult.error || tradingAdjustmentResult.error || accountResult.error || txResult.error || categoryResult.error) {
+        setDbError(assetsResult.error?.message || liabilitiesResult.error?.message || tradingAdjustmentResult.error?.message || accountResult.error?.message || txResult.error?.message || categoryResult.error?.message || "Could not refresh your net worth.");
         return;
       }
       setPortfolioValues((assetsResult.data || []).map((item: any) => ({ ...item, current_value: Number(item.current_value) } as AssetValueRecord)));
       setLiabilityBalances((liabilitiesResult.data || []).map((item: any) => ({ ...item, outstanding_amount: Number(item.outstanding_amount) } as LiabilityBalanceRecord)));
       setTradingAdjustments((tradingAdjustmentResult.data || []).map((item: any) => ({ ...item, amount: Number(item.amount) })));
+      const refreshedAccounts = (accountResult.data || []).map((item: any) => ({ ...item, opening_balance: Number(item.opening_balance) } as AccountRecord));
+      setAccounts(refreshedAccounts);
+      const refreshedNames = new Map((accountResult.data || []).map((item: any) => [item.id, item.name]));
+      const refreshedCategories = new Map((categoryResult.data || []).map((item: any) => [item.id, item.name]));
+      setTransactions((txResult.data || []).map((item: any) => ({
+        id: item.id,
+        title: item.description,
+        category: refreshedCategories.get(item.category_id) || "Other",
+        account: refreshedNames.get(item.account_id) || "Account",
+        accountId: item.account_id,
+        relatedAccountId: item.related_account_id || null,
+        relatedAccount: refreshedNames.get(item.related_account_id) || undefined,
+        date: item.transaction_date,
+        amount: Number(item.amount),
+        currency: item.currency || "KES",
+        type: item.transaction_type === "income" ? "income" : item.transaction_type === "expense" ? "expense" : "transfer",
+      })));
     }
     void refreshBalanceModules();
     return () => { live = false; };
