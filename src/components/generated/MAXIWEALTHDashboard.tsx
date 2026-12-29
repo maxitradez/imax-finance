@@ -4,6 +4,7 @@ import { PortfolioWorkspace } from "../PortfolioWorkspace";
 import { GoalsWorkspace } from "../GoalsWorkspace";
 import { LiabilitiesWorkspace } from "../LiabilitiesWorkspace";
 import { PropFirmsWorkspace } from "../PropFirmsWorkspace";
+import { ReportsWorkspace } from "../ReportsWorkspace";
 import { Activity, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BarChart3, Bell, BriefcaseBusiness, CalendarDays, ChevronDown, CircleDollarSign, FileText, Goal, LayoutDashboard, Landmark, Menu, Plus, ReceiptText, Search, Settings2, ShieldCheck, TrendingUp, Wallet, X, PiggyBank, CreditCard, LogOut } from "lucide-react";
 type Tab = "Overview" | "Transactions" | "Portfolio" | "Accounts" | "Goals" | "Liabilities" | "Reports" | "Prop Firms";
 type ChallengeStatus = "planned" | "purchased" | "phase_1" | "phase_2" | "verification" | "funded" | "failed" | "breached" | "refunded" | "expired" | "cancelled";
@@ -423,7 +424,7 @@ export const MAXIWEALTHDashboard = () => {
     {active === "Portfolio" && <PortfolioWorkspace />}
     {active === "Goals" && <GoalsWorkspace />}
     {active === "Liabilities" && <LiabilitiesWorkspace />}
-    {active === "Reports" && <section className="rounded-2xl border border-white/[0.07] bg-[#0d1523] p-8 sm:p-12 text-center max-w-3xl mx-auto mt-8"><div className="w-14 h-14 rounded-2xl bg-amber-400/[0.09] text-amber-300 flex items-center justify-center mx-auto"><FileText size={24} /></div><h3 className="text-lg font-semibold mt-5">{active} workspace</h3><p className="text-sm text-slate-500 max-w-md mx-auto mt-2">This module is part of the product architecture. We’ll connect it to the financial database and build its full workflows next.</p><div className="inline-flex items-center gap-2 text-[11px] text-amber-300/80 bg-amber-300/[0.06] rounded-full px-3 py-2 mt-5"><Activity size={13} /> Module planned · Setup pending</div></section>}
+    {active === "Reports" && <ReportsWorkspace transactions={transactions} />}
    </div>
   </main>
 
