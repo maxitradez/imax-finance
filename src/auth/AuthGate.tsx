@@ -8,11 +8,14 @@ import {
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
 
-type AuthView = "home" | "signin" | "signup";
+type InfoPage = "how-it-works" | "privacy" | "terms" | "disclaimer";
+type AuthView = "home" | "signin" | "signup" | InfoPage;
 
 function readAuthView(): AuthView {
   const value = new URLSearchParams(window.location.search).get("auth");
-  return value === "signin" || value === "signup" ? value : "home";
+  if (value === "signin" || value === "signup") return value;
+  const page = new URLSearchParams(window.location.search).get("page");
+  return page === "how-it-works" || page === "privacy" || page === "terms" || page === "disclaimer" ? page : "home";
 }
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
@@ -26,7 +29,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState("");
 
   function navigate(next: AuthView) {
-    const url = next === "home" ? "/" : `/?auth=${next}`;
+    const url = next === "home" ? "/" : next === "signin" || next === "signup" ? `/?auth=${next}` : `/?page=${next}`;
     window.history.pushState({}, "", url);
     setView(next);
     setError("");
@@ -156,7 +159,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-function LandingPage({ onCreate, onLogin }: { onCreate: () => void; onLogin: () => void }) {
+function LandingPage({ onCreate, onLogin, onPage }: { onCreate: () => void; onLogin: () => void; onPage: (page: AuthView) => void }) {
   const features = [
     { icon: Wallet, title: "Know where your money goes", body: "Keep accounts, income, expenses and budgets organized in one clear view." },
     { icon: TrendingUp, title: "Track your investments", body: "Record assets, valuations and progress as your portfolio changes." },
@@ -229,6 +232,111 @@ function LandingPage({ onCreate, onLogin }: { onCreate: () => void; onLogin: () 
 
       <footer className="border-t border-white/[0.07]">
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-7 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+          <span className="font-bold tracking-[0.14em] text-slate-300">iMAX <span className="text-emerald-300">FINANCE</span></span>
+          <span>EVERY SHILLING. EVERY ASSET. EVERY MOVE.</span>
+          <span>© {new Date().getFullYear()} iMax Finance</span>
+        </div>
+      </footer>
+    </main>
+  );
+}
+
+
+function PublicInfoPage({ page, onNavigate, onCreate, onLogin }: { page: InfoPage; onNavigate: (page: AuthView) => void; onCreate: () => void; onLogin: () => void }) {
+  const pages: Record<InfoPage, { eyebrow: string; title: string; intro: string; sections: { heading: string; body: string; bullets?: string[] }[] }> = {
+    "how-it-works": {
+      eyebrow: "A clearer financial picture",
+      title: "How iMax Finance works",
+      intro: "iMax Finance is a personal financial recordkeeping workspace. Bring your day-to-day money, assets, goals and trading-related finances into one place, then use the summaries to understand your position.",
+      sections: [
+        { heading: "1. Create your private workspace", body: "Register with your email address and sign in to your own account. Your workspace is designed for your records, not for sharing financial information publicly." },
+        { heading: "2. Choose your base currency", body: "Select the currency you want to use for your overall financial view. You can also record accounts and assets in their own currencies where supported." },
+        { heading: "3. Add your financial records", body: "Create cash and bank accounts, record income and expenses, set budgets and goals, and add assets or liabilities. You enter and maintain the information; iMax Finance does not automatically connect to your bank or broker." },
+        { heading: "4. Track trading-related finances", body: "Record personal trading account deposits, withdrawals and balance adjustments, and keep track of prop firm challenge fees, refunds and payouts. iMax Finance is not a trade journal and does not execute trades." },
+        { heading: "5. Review your progress", body: "Use your overview, net worth and reports to see the information you have recorded in one place. Check entries and exchange rates before relying on any summary." },
+      ],
+    },
+    privacy: {
+      eyebrow: "Your information",
+      title: "Privacy policy",
+      intro: "This page explains, at a high level, how iMax Finance handles information entered into the service. It should be reviewed and completed with the service operator's actual contact, retention and data-request procedures before public launch.",
+      sections: [
+        { heading: "Information you provide", body: "When you register, the service processes your email address and authentication information. When you use the workspace, you may enter financial records such as account names and balances, transactions, budgets, goals, assets, liabilities, investment valuations and trading or prop firm records." },
+        { heading: "How information is used", body: "Information is used to provide the workspace, display your financial summaries and reports, maintain your account, and support the security and operation of the service." },
+        { heading: "Service providers", body: "iMax Finance uses Supabase for authentication and application data services, and Cloudflare Pages to host and deliver the web application. Those providers may process technical information as needed to provide their services and are subject to their own terms and privacy documentation." },
+        { heading: "Your choices and responsibilities", body: "Only enter information you are comfortable storing in the service. Do not enter bank passwords, PINs, full payment-card details, recovery phrases or other credentials. Keep your sign-in details private and use a strong, unique password." },
+        { heading: "Security, retention and requests", body: "Reasonable technical safeguards are used, but no internet service can guarantee absolute security. Records may be retained while your account is in use and as needed to operate, secure or resolve issues with the service. A dedicated privacy contact and clear account-deletion/data-request process must be published before broad public launch." },
+        { heading: "Changes to this policy", body: "This policy may be updated as the service and its providers change. The latest version will be made available on this page." },
+      ],
+    },
+    terms: {
+      eyebrow: "Using the service",
+      title: "Terms of use",
+      intro: "By accessing iMax Finance, you agree to use it responsibly and understand the limits of a personal financial recordkeeping tool.",
+      sections: [
+        { heading: "What the service provides", body: "iMax Finance provides tools to record, organise and review financial information that you choose to enter. Features may change, be unavailable or be updated as the product develops." },
+        { heading: "Your account", body: "You are responsible for the accuracy of information you enter, keeping your login credentials secure, and activity carried out through your account. Do not attempt to access another person's account or data." },
+        { heading: "No financial services or advice", body: "iMax Finance is not a bank, payment provider, broker, investment manager, lender, tax adviser or legal adviser. It does not hold, transfer or invest your money, execute trades, or recommend specific financial products." },
+        { heading: "Accuracy and availability", body: "Dashboards, totals, reports and currency conversions depend on the information and rates entered or available in the service. They may contain errors or delays. Verify important figures independently and keep your own records where necessary." },
+        { heading: "Acceptable use", body: "Do not misuse the service, interfere with its operation, attempt to bypass security controls, or upload unlawful, harmful or misleading content." },
+        { heading: "Updates and termination", body: "We may update these terms and may suspend access where reasonably necessary to protect the service, users or its security. Continued use after an updated version is published means you accept the revised terms." },
+      ],
+    },
+    disclaimer: {
+      eyebrow: "Important information",
+      title: "Financial disclaimer",
+      intro: "iMax Finance is an organisational and recordkeeping tool. It is not a source of professional financial advice.",
+      sections: [
+        { heading: "Not financial, investment, tax or legal advice", body: "Nothing in iMax Finance, its reports, labels, calculations or educational descriptions should be treated as a personal recommendation or professional advice. Consider your own circumstances and consult a suitably qualified professional where needed." },
+        { heading: "No investment recommendations or guarantees", body: "The service does not recommend buying, selling or holding any asset, currency, security or trading account. It does not guarantee investment results, trading profits, funding outcomes or financial progress." },
+        { heading: "User-entered information", body: "You are responsible for the information you enter, including balances, valuations, transaction dates, fees, payouts and exchange rates. Incorrect or incomplete inputs can produce misleading totals and reports." },
+        { heading: "Trading and prop firm records", body: "Trading-account and prop-firm features are for tracking financial movements and records only. They do not provide signals, execute orders, assess whether a trade is suitable, or guarantee a prop firm's payment or refund." },
+        { heading: "Independent verification", body: "Always verify balances, fees, exchange rates, tax obligations and provider statements against the original source before making a financial decision." },
+      ],
+    },
+  };
+  const content = pages[page];
+  const navItems: { label: string; value: InfoPage }[] = [
+    { label: "How it works", value: "how-it-works" },
+    { label: "Privacy", value: "privacy" },
+    { label: "Terms", value: "terms" },
+    { label: "Disclaimer", value: "disclaimer" },
+  ];
+  return (
+    <main className="min-h-screen bg-[#080d16] text-slate-100">
+      <header className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-5 py-5 sm:px-8">
+        <button onClick={() => onNavigate("home")} className="flex items-center gap-3 text-left">
+          <span className="grid h-10 w-10 place-items-center rounded-xl border border-emerald-300/20 bg-emerald-300/10 text-emerald-300"><CircleDollarSign size={23} /></span>
+          <span className="text-sm font-black tracking-[0.16em]">iMAX <span className="text-emerald-300">FINANCE</span></span>
+        </button>
+        <div className="flex items-center gap-2">
+          <button onClick={onLogin} className="rounded-xl px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-white/5">Log in</button>
+          <button onClick={onCreate} className="rounded-xl bg-emerald-400 px-3 py-2.5 text-xs font-bold text-[#06130e] hover:bg-emerald-300">Get started</button>
+        </div>
+      </header>
+      <div className="mx-auto max-w-5xl px-5 pb-16 pt-8 sm:px-8 sm:pt-14">
+        <div className="max-w-3xl">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-300">{content.eyebrow}</p>
+          <h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">{content.title}</h1>
+          <p className="mt-5 text-base leading-8 text-slate-400">{content.intro}</p>
+        </div>
+        <nav aria-label="Information pages" className="mt-9 flex flex-wrap gap-2 border-b border-white/[0.08] pb-5">
+          {navItems.map(item => <button key={item.value} onClick={() => onNavigate(item.value)} className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${page === item.value ? "border-emerald-300/30 bg-emerald-300/10 text-emerald-200" : "border-white/[0.07] text-slate-400 hover:bg-white/5 hover:text-white"}`}>{item.label}</button>)}
+        </nav>
+        <div className="mt-8 grid gap-4">
+          {content.sections.map((section, index) => <section key={section.heading} className="rounded-2xl border border-white/[0.07] bg-[#0d1523]/80 p-5 sm:p-7">
+            <div className="flex items-start gap-4">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-emerald-300/10 text-xs font-bold text-emerald-300">{String(index + 1).padStart(2, "0")}</span>
+              <div><h2 className="text-base font-semibold">{section.heading}</h2><p className="mt-3 text-sm leading-7 text-slate-400">{section.body}</p>{section.bullets && <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-slate-400">{section.bullets.map(item => <li key={item}>{item}</li>)}</ul>}</div>
+            </div>
+          </section>)}
+        </div>
+        <div className="mt-8 rounded-2xl border border-amber-300/15 bg-amber-300/[0.04] p-5 text-xs leading-6 text-slate-400">
+          These pages are product information and draft terms, not legal advice. Before opening iMax Finance broadly to the public, have the privacy and terms wording reviewed for the jurisdictions where the service will operate and publish an official privacy contact and data-request process.
+        </div>
+      </div>
+      <footer className="border-t border-white/[0.07]">
+        <div className="mx-auto flex max-w-5xl flex-col gap-3 px-5 py-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-8">
           <span className="font-bold tracking-[0.14em] text-slate-300">iMAX <span className="text-emerald-300">FINANCE</span></span>
           <span>EVERY SHILLING. EVERY ASSET. EVERY MOVE.</span>
           <span>© {new Date().getFullYear()} iMax Finance</span>
