@@ -243,7 +243,19 @@ function LandingPage({ onCreate, onLogin, onPage, onWorkspace }: { onCreate: () 
         </div>
       </section>
 
-      <section id="about" className="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-20">
+      <section id="about" className="mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-16">
+        <div className="grid gap-6 rounded-3xl border border-sky-400/15 bg-gradient-to-br from-sky-400/[0.08] via-[#0d1523] to-emerald-400/[0.06] p-7 sm:p-10 md:grid-cols-[1fr_auto] md:items-center">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-300">The company behind the product</p>
+            <h2 className="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">A product of <span className="text-white">iMax Solutions.</span></h2>
+            <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-400">iMax Finance is developed by iMax Solutions, a digital solutions company building practical web experiences and business tools. Finance is one part of a wider commitment to useful, thoughtfully built technology.</p>
+            <p className="mt-4 text-sm font-medium text-slate-300">Your Business. Our Digital Solutions.</p>
+          </div>
+          <a href="https://imax-solutions.pages.dev/" target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-2 rounded-xl border border-sky-300/25 bg-sky-300/[0.08] px-5 py-3 text-sm font-semibold text-sky-200 transition hover:bg-sky-300/[0.14]">Visit iMax Solutions <ArrowRight size={15}/></a>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-5 pb-16 sm:px-8 sm:pb-20">
         <div className="rounded-3xl border border-emerald-300/15 bg-gradient-to-br from-emerald-300/[0.10] to-transparent p-7 sm:p-10 lg:flex lg:items-center lg:justify-between">
           <div><p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-300">Start with clarity</p><h2 className="mt-3 text-2xl font-semibold sm:text-3xl">Make every shilling count.</h2><p className="mt-3 max-w-xl text-sm leading-6 text-slate-400">Create your account and build a clearer view of where you are — and where you're going.</p></div>
           <button onClick={onCreate} className="mt-7 whitespace-nowrap rounded-xl bg-emerald-400 px-6 py-3.5 text-sm font-bold text-[#06130e] transition hover:bg-emerald-300 lg:mt-0">Get started <ChevronRight className="ml-1 inline" size={16}/></button>
