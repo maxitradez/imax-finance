@@ -53,7 +53,8 @@ export function GoalsWorkspace() {
       if (authError || !user) throw authError || new Error("Please sign in again.");
       const values = { name: form.name.trim(), target_amount: target, current_amount: current, currency: form.currency, target_date: form.target_date || null, notes: form.notes.trim() || null };
       if (editing) {
-        const result = await supabase.from("goals").update(values).eq("user_id", user.id).eq("id", editing.id).select("id, name, target_amount, current_amount, currency, target_date, status, notes").single();
+        const nextStatus = editing.status === "archived" ? "archived" : current >= target ? "completed" : "active";
+        const result = await supabase.from("goals").update({ ...values, status: nextStatus }).eq("user_id", user.id).eq("id", editing.id).select("id, name, target_amount, current_amount, currency, target_date, status, notes").single();
         if (result.error) throw result.error;
         setGoals(old => old.map(g => g.id === editing.id ? { ...result.data, target_amount: Number(result.data.target_amount), current_amount: Number(result.data.current_amount) } as GoalRecord : g));
         setMessage("Goal updated successfully.");
