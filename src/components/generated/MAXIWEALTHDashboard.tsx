@@ -7,8 +7,9 @@ import { PropFirmsWorkspace } from "../PropFirmsWorkspace";
 import { ReportsWorkspace } from "../ReportsWorkspace";
 import { BudgetsWorkspace } from "../BudgetsWorkspace";
 import { PersonalTradingAccountsWorkspace } from "../PersonalTradingAccountsWorkspace";
+import { CurrencySettingsWorkspace } from "../CurrencySettingsWorkspace";
 import { Activity, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BarChart3, Bell, BriefcaseBusiness, CalendarDays, ChevronDown, CircleDollarSign, FileText, Goal, LayoutDashboard, Landmark, Menu, Plus, ReceiptText, Search, Settings2, ShieldCheck, TrendingUp, Wallet, X, PiggyBank, CreditCard, LogOut } from "lucide-react";
-type Tab = "Overview" | "Transactions" | "Portfolio" | "Accounts" | "Personal Trading" | "Goals" | "Liabilities" | "Budgets" | "Reports" | "Prop Firms";
+type Tab = "Overview" | "Transactions" | "Portfolio" | "Accounts" | "Personal Trading" | "Goals" | "Liabilities" | "Budgets" | "Reports" | "Prop Firms" | "Currency Settings";
 type ChallengeStatus = "planned" | "purchased" | "phase_1" | "phase_2" | "verification" | "funded" | "failed" | "breached" | "refunded" | "expired" | "cancelled";
 type AccountRecord = { id: string; name: string; account_type: string; institution: string | null; currency: string; opening_balance: number; is_active: boolean; };
 type AssetValueRecord = { id: string; current_value: number; currency: string; is_active: boolean; };
@@ -79,7 +80,7 @@ export const MAXIWEALTHDashboard = () => {
   const [accounts, setAccounts] = useState<AccountRecord[]>([]);
   const [portfolioValues, setPortfolioValues] = useState<AssetValueRecord[]>([]);
   const [liabilityBalances, setLiabilityBalances] = useState<LiabilityBalanceRecord[]>([]);
-  const [tradingAdjustments, setTradingAdjustments] = useState<{ account_id: string; adjustment_type: "profit" | "loss"; amount: number }[]>([]);
+  const [tradingAdjustments, setTradingAdjustments] = useState<{ account_id: string; adjustment_type: "profit" | "loss"; amount: number }[]>([]);\n  const [baseCurrency, setBaseCurrency] = useState("KES");\n  const [currencyRates, setCurrencyRates] = useState<{ base_currency: string; foreign_currency: string; rate: number; effective_date: string }[]>([]);
   const [showAddAccount, setShowAddAccount] = useState(false);
   const [showArchivedAccounts, setShowArchivedAccounts] = useState(false);
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
@@ -181,6 +182,28 @@ export const MAXIWEALTHDashboard = () => {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    let live = true;
+    async function loadCurrencyPreferences() {
+      if (!supabase) return;
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const [pref, rates] = await Promise.all([
+        supabase.from("user_preferences").select("base_currency").eq("user_id", user.id).maybeSingle(),
+        supabase.from("user_currency_rates").select("base_currency,foreign_currency,rate,effective_date").eq("user_id", user.id)
+      ]);
+      if (!live) return;
+      if (pref.error || rates.error) {
+        setDbError(pref.error?.message || rates.error?.message || "Could not load currency preferences.");
+        return;
+      }
+      setBaseCurrency(pref.data?.base_currency?.trim() || "KES");
+      setCurrencyRates((rates.data || []).map((r: any) => ({ ...r, base_currency: r.base_currency.trim(), foreign_currency: r.foreign_currency.trim(), rate: Number(r.rate) })));
+    }
+    void loadCurrencyPreferences();
+    return () => { live = false; };
+  }, [active]);
+
   const totals = useMemo(() => ({
     income: transactions.filter(t => t.type === "income" && t.currency === "KES").reduce((s, t) => s + t.amount, 0),
     expenses: transactions.filter(t => t.type === "expense" && t.currency === "KES").reduce((s, t) => s + t.amount, 0)
@@ -188,11 +211,28 @@ export const MAXIWEALTHDashboard = () => {
   const filtered = transactions.filter(t => (t.title + " " + t.category + " " + t.account + " " + (t.relatedAccount || "")).toLowerCase().includes(search.toLowerCase()));
   const accountBalance = (account: AccountRecord) => account.opening_balance + transactions.reduce((sum, t) => sum + (t.accountId === account.id ? (t.type === "income" ? t.amount : -t.amount) : t.type === "transfer" && t.relatedAccountId === account.id ? t.amount : 0), 0) + tradingAdjustments.filter(a => a.account_id === account.id).reduce((sum, a) => sum + (a.adjustment_type === "profit" ? a.amount : -a.amount), 0);
   const netWorthTotals = useMemo(() => {
-    const cashKES = accounts.filter(a => a.is_active && a.currency.trim() === "KES").reduce((sum, a) => sum + accountBalance(a), 0);
-    const investmentsKES = portfolioValues.filter(a => a.is_active && a.currency.trim() === "KES").reduce((sum, a) => sum + a.current_value, 0);
-    const liabilitiesKES = liabilityBalances.filter(l => l.is_active && l.currency.trim() === "KES").reduce((sum, l) => sum + l.outstanding_amount, 0);
-    return { cashKES, investmentsKES, liabilitiesKES, netWorthKES: cashKES + investmentsKES - liabilitiesKES };
-  }, [accounts, transactions, portfolioValues, liabilityBalances, tradingAdjustments]);
+    const convert = (amount: number, currency: string) => {
+      const code = currency.trim();
+      if (code === baseCurrency) return amount;
+      const rate = currencyRates.find(r => r.base_currency === baseCurrency && r.foreign_currency === code);
+      return rate ? amount * rate.rate : null;
+    };
+    const sumConverted = <T,>(rows: T[], amountOf: (row: T) => number, currencyOf: (row: T) => string) => {
+      let total = 0;
+      const missing = new Set<string>();
+      rows.forEach(row => {
+        const amount = amountOf(row), currency = currencyOf(row).trim();
+        const converted = convert(amount, currency);
+        if (converted === null) missing.add(currency); else total += converted;
+      });
+      return { total, missing: [...missing] };
+    };
+    const cash = sumConverted(accounts.filter(a => a.is_active), accountBalance, a => a.currency);
+    const investments = sumConverted(portfolioValues.filter(a => a.is_active), a => a.current_value, a => a.currency);
+    const liabilities = sumConverted(liabilityBalances.filter(l => l.is_active), l => l.outstanding_amount, l => l.currency);
+    const missing = [...new Set([...cash.missing, ...investments.missing, ...liabilities.missing])];
+    return { cash: cash.total, investments: investments.total, liabilities: liabilities.total, netWorth: cash.total + investments.total - liabilities.total, missing };
+  }, [accounts, transactions, portfolioValues, liabilityBalances, tradingAdjustments, baseCurrency, currencyRates]);
   useEffect(() => {
     if (active !== "Overview" || !supabase) return;
     let live = true;
@@ -409,7 +449,7 @@ export const MAXIWEALTHDashboard = () => {
             label,
             icon: Icon
           }) => <button key={label} onClick={() => selectTab(label)} className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm transition ${active === label ? "bg-amber-400/[0.11] text-amber-300 border border-amber-400/15" : "text-slate-400 hover:bg-white/[0.04] hover:text-white"}`}><Icon size={18} /><span>{label}</span>{label === "Transactions" && <span className="ml-auto text-[10px] bg-white/[0.07] px-2 py-0.5 rounded-full">{transactions.length}</span>}</button>)}</nav></div>
-   <div className="mt-auto p-4"><div className="rounded-2xl border border-amber-400/15 bg-amber-400/[0.06] p-4"><div className="flex items-center gap-2 text-amber-300 text-xs font-semibold"><ShieldCheck size={15} /> PRIVATE BY DESIGN</div><p className="text-xs leading-5 text-slate-400 mt-2">Your financial records are designed to stay private and accessible only to your account.</p></div><button className="w-full flex items-center gap-3 px-3 py-3 mt-3 text-sm text-slate-500 hover:text-slate-200"><Settings2 size={17} /> Settings</button><button onClick={async () => { const { error } = await supabase!.auth.signOut(); if (error) setDbError(error.message); }} className="w-full flex items-center gap-3 px-3 py-3 mt-1 text-sm text-slate-400 hover:text-rose-300"><LogOut size={17} /> Sign out</button><div className="border-t border-white/[0.07] pt-4 mt-1 flex items-center gap-3 px-2"><div className="w-9 h-9 rounded-full bg-slate-700 flex items-center justify-center text-xs font-bold text-amber-300">MW</div><div><div className="text-xs font-semibold">My Wealth Space</div><div className="text-[10px] text-slate-500 mt-1">Personal account</div></div><ChevronDown size={15} className="ml-auto text-slate-500" /></div></div>
+   <div className="mt-auto p-4"><div className="rounded-2xl border border-amber-400/15 bg-amber-400/[0.06] p-4"><div className="flex items-center gap-2 text-amber-300 text-xs font-semibold"><ShieldCheck size={15} /> PRIVATE BY DESIGN</div><p className="text-xs leading-5 text-slate-400 mt-2">Your financial records are designed to stay private and accessible only to your account.</p></div><button onClick={() => selectTab("Currency Settings")} className="w-full flex items-center gap-3 px-3 py-3 mt-3 text-sm text-slate-500 hover:text-slate-200"><Settings2 size={17} /> Settings</button><button onClick={async () => { const { error } = await supabase!.auth.signOut(); if (error) setDbError(error.message); }} className="w-full flex items-center gap-3 px-3 py-3 mt-1 text-sm text-slate-400 hover:text-rose-300"><LogOut size={17} /> Sign out</button><div className="border-t border-white/[0.07] pt-4 mt-1 flex items-center gap-3 px-2"><div className="w-9 h-9 rounded-full bg-slate-700 flex items-center justify-center text-xs font-bold text-amber-300">MW</div><div><div className="text-xs font-semibold">My Wealth Space</div><div className="text-[10px] text-slate-500 mt-1">Personal account</div></div><ChevronDown size={15} className="ml-auto text-slate-500" /></div></div>
   </aside>
   {mobileNav && <button aria-label="Close menu overlay" onClick={() => setMobileNav(false)} className="fixed inset-0 z-30 bg-black/60 lg:hidden" />}
   <main className="min-w-0 flex-1">
@@ -454,7 +494,7 @@ export const MAXIWEALTHDashboard = () => {
     </>}
     {active === "Transactions" && <section className="rounded-2xl border border-white/[0.07] bg-[#0d1523] p-5 sm:p-6"><div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><h3 className="font-semibold">Transaction ledger</h3><p className="text-xs text-slate-500 mt-1">A chronological record of money moving in, out and between accounts.</p></div><button onClick={() => setShowAdd(true)} className="bg-amber-400 text-[#17130b] rounded-xl px-4 py-2.5 text-xs font-bold flex items-center gap-2"><Plus size={15} /> Add transaction</button></div><div className="relative mt-5 max-w-sm"><Search size={15} className="absolute left-3 top-3 text-slate-500" /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search transactions..." className="w-full bg-[#080d16] border border-white/[0.08] rounded-xl pl-9 pr-3 py-2.5 text-xs outline-none focus:border-amber-400/50" /></div><div className="mt-5">{filtered.length ? filtered.map(t => <TransactionRow key={t.id} tx={t} />) : <div className="py-14 text-center text-xs text-slate-500">No matching transactions. Start by recording your first movement.</div>}</div></section>}
     {active === "Accounts" && <section className="space-y-5"><div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3"><div><div className="text-[11px] uppercase tracking-[0.16em] text-amber-400/80 font-semibold">Money locations</div><h2 className="text-2xl font-semibold mt-2">Your accounts</h2><p className="text-sm text-slate-500 mt-2">Keep track of where your money is held. Balances use opening balances plus recorded income and expenses.</p></div><div className="flex flex-wrap gap-2"><button type="button" onClick={() => setShowArchivedAccounts(v => !v)} className={`rounded-xl border px-4 py-2.5 text-xs font-semibold ${showArchivedAccounts ? "border-amber-400/40 bg-amber-400/10 text-amber-300" : "border-white/[0.1] text-slate-300"}`}>{showArchivedAccounts ? "← Active accounts" : `Archived (${accounts.filter(a => a.account_type !== "trading" && !a.is_active).length})`}</button>{!showArchivedAccounts && <button onClick={openAddAccount} className="bg-amber-400 text-[#17130b] rounded-xl px-4 py-2.5 text-xs font-bold flex items-center gap-2"><Plus size={15} /> Add account</button>}</div></div><div className="grid grid-cols-1 sm:grid-cols-3 gap-3"><div className="rounded-2xl border border-white/[0.07] bg-[#0d1523] p-5"><div className="text-xs text-slate-500">Accounts</div><div className="text-2xl font-semibold mt-2">{accounts.filter(a => a.account_type !== "trading" && a.is_active).length}</div></div><div className="rounded-2xl border border-white/[0.07] bg-[#0d1523] p-5"><div className="text-xs text-slate-500">KES opening balances</div><div className="text-2xl font-semibold mt-2 tabular-nums">{money(accounts.filter(a => a.is_active && a.currency === "KES").reduce((s,a) => s + a.opening_balance, 0))}</div></div><div className="rounded-2xl border border-white/[0.07] bg-[#0d1523] p-5"><div className="text-xs text-slate-500">Active accounts</div><div className="text-2xl font-semibold mt-2">{accounts.filter(a => a.account_type !== "trading" && a.is_active).length}</div></div></div>{(showArchivedAccounts ? accounts.filter(a => a.account_type !== "trading" && !a.is_active) : accounts.filter(a => a.account_type !== "trading" && a.is_active)).length === 0 ? <div className="rounded-2xl border border-white/[0.07] bg-[#0d1523] p-10 text-center"><Landmark size={25} className="mx-auto text-slate-500" /><p className="text-sm text-slate-300 mt-3">{showArchivedAccounts ? "No archived accounts" : "No active accounts"}</p><p className="text-xs text-slate-500 mt-1">{showArchivedAccounts ? "Accounts you archive will appear here." : "Add cash, M-Pesa, bank or savings accounts to get started."}</p>{!showArchivedAccounts && <button onClick={openAddAccount} className="mt-4 text-xs font-semibold text-amber-300">Create your first account →</button>}</div> : <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">{(showArchivedAccounts ? accounts.filter(a => a.account_type !== "trading" && !a.is_active) : accounts.filter(a => a.account_type !== "trading" && a.is_active)).map(a => <article key={a.id} className={`rounded-2xl border bg-[#0d1523] p-5 ${a.is_active ? "border-white/[0.07]" : "border-white/[0.04] opacity-75"}`}><div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="text-sm font-semibold truncate">{a.name}</div><div className="text-[10px] text-slate-500 mt-1 capitalize">{a.account_type.replace(/_/g," ")}{a.institution ? " · " + a.institution : ""}</div></div><span className={`rounded-full px-2.5 py-1 text-[9px] ${a.is_active ? "bg-emerald-400/10 text-emerald-300" : "bg-slate-500/15 text-slate-400"}`}>{a.is_active ? "Active" : "Archived"}</span></div><div className="text-xl font-semibold tracking-tight tabular-nums mt-6">{new Intl.NumberFormat("en-KE", { style: "currency", currency: a.currency, maximumFractionDigits: 2 }).format(accountBalance(a))}</div><div className="text-[10px] text-slate-500 mt-2">Opening balance: {new Intl.NumberFormat("en-KE", { style: "currency", currency: a.currency, maximumFractionDigits: 2 }).format(a.opening_balance)}</div><div className="flex gap-2 mt-5 pt-4 border-t border-white/[0.06]"><button type="button" onClick={() => openEditAccount(a)} className="flex-1 rounded-lg border border-white/[0.1] px-3 py-2.5 text-[11px] font-semibold text-slate-300 hover:text-white">Edit details</button><button type="button" disabled={savingAccount} onClick={() => toggleAccountArchive(a)} className="flex-1 rounded-lg border border-white/[0.1] px-3 py-2.5 text-[11px] font-semibold text-slate-300 disabled:opacity-50">{a.is_active ? "Archive" : "Reactivate"}</button></div></article>)}</div>}<div className="rounded-xl border border-amber-400/15 bg-amber-400/[0.045] px-4 py-3 text-[11px] leading-5 text-slate-400"><span className="text-amber-200 font-semibold">Balance note · </span>Transfers reduce the source account and increase the destination account. They are excluded from income and expenses. Foreign-currency balances are displayed separately and are not converted to KES.</div></section>}
-    {active === "Personal Trading" && <PersonalTradingAccountsWorkspace />}
+    {active === "Personal Trading" && <PersonalTradingAccountsWorkspace />}\n    {active === "Currency Settings" && <CurrencySettingsWorkspace />}
     {active === "Prop Firms" && <PropFirmsWorkspace />}
     {active === "Portfolio" && <PortfolioWorkspace />}
     {active === "Goals" && <GoalsWorkspace />}
