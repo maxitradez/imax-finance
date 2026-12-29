@@ -74,8 +74,12 @@ export function PersonalTradingAccountsWorkspace() {
     const amount = Number(form.amount);
     const account = accounts.find(a => a.id === form.accountId && a.is_active);
     const cash = cashAccounts.find(a => a.id === form.cashAccountId && a.is_active);
+    const isTransfer = form.kind === "deposit" || form.kind === "withdrawal";
+    const sourceCurrency = isTransfer ? (form.kind === "deposit" ? cash?.currency.trim() : account?.currency.trim()) : undefined;
+    const destinationCurrency = isTransfer ? (form.kind === "deposit" ? account?.currency.trim() : cash?.currency.trim()) : undefined;
+    const destinationAmount = !isTransfer || sourceCurrency === destinationCurrency ? amount : Number(form.destinationAmount);
     if (!supabase || !account || !Number.isFinite(amount) || amount <= 0 || !form.description.trim()) return;
-    if ((form.kind === "deposit" || form.kind === "withdrawal") && (!cash || !sourceCurrency || !destinationCurrency || !Number.isFinite(destinationAmount) || destinationAmount <= 0)) { setError("Choose a valid cash account and enter the amount received in the destination currency."); return; }
+    if (isTransfer && (!cash || !sourceCurrency || !destinationCurrency || !Number.isFinite(destinationAmount) || destinationAmount <= 0)) { setError("Choose a valid cash account and enter the amount received in the destination currency."); return; }
     setSaving(true); setError(""); setSuccess("");
     try {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
@@ -86,7 +90,8 @@ export function PersonalTradingAccountsWorkspace() {
         const { error: insertError } = await supabase.from("transactions").insert({
           user_id: user.id, account_id: source.id, related_account_id: destination.id,
           transfer_group_id: crypto.randomUUID(), category_id: null, transaction_type: "transfer",
-          amount, currency: account.currency, transaction_date: form.date,
+          amount, currency: sourceCurrency!, related_amount: destinationAmount, related_currency: destinationCurrency!,
+          exchange_rate: destinationAmount / amount, transaction_date: form.date,
           description: form.description.trim()
         });
         if (insertError) throw insertError;
