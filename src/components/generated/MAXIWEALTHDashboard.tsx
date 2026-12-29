@@ -8,6 +8,8 @@ import { Activity, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BarChart3, Bell,
 type Tab = "Overview" | "Transactions" | "Portfolio" | "Accounts" | "Goals" | "Liabilities" | "Reports" | "Prop Firms";
 type ChallengeStatus = "planned" | "purchased" | "phase_1" | "phase_2" | "verification" | "funded" | "failed" | "breached" | "refunded" | "expired" | "cancelled";
 type AccountRecord = { id: string; name: string; account_type: string; institution: string | null; currency: string; opening_balance: number; is_active: boolean; };
+type AssetValueRecord = { id: string; current_value: number; currency: string; is_active: boolean; };
+type LiabilityBalanceRecord = { id: string; outstanding_amount: number; currency: string; is_active: boolean; };
 type PropChallenge = {
   id: string;
   firm: string;
@@ -66,6 +68,8 @@ export const MAXIWEALTHDashboard = () => {
   const [mobileNav, setMobileNav] = useState(false);
   const [transactions, setTransactions] = useState<Tx[]>([]);
   const [accounts, setAccounts] = useState<AccountRecord[]>([]);
+  const [portfolioValues, setPortfolioValues] = useState<AssetValueRecord[]>([]);
+  const [liabilityBalances, setLiabilityBalances] = useState<LiabilityBalanceRecord[]>([]);
   const [showAddAccount, setShowAddAccount] = useState(false);
   const [showArchivedAccounts, setShowArchivedAccounts] = useState(false);
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
@@ -112,15 +116,17 @@ export const MAXIWEALTHDashboard = () => {
         return;
       }
 
-      const [txResult, challengeResult, accountResult, categoryResult] = await Promise.all([
+      const [txResult, challengeResult, accountResult, categoryResult, assetResult, liabilityResult] = await Promise.all([
         supabase.from("transactions").select("id, account_id, related_account_id, category_id, transaction_type, amount, currency, transaction_date, description").eq("user_id", user.id).order("transaction_date", { ascending: false }),
         supabase.from("prop_firm_challenges").select("id, firm_name, challenge_name, account_size, fee_amount, status, purchase_date").eq("user_id", user.id).order("purchase_date", { ascending: false }),
         supabase.from("accounts").select("id, name, account_type, institution, currency, opening_balance, is_active").eq("user_id", user.id).order("created_at", { ascending: true }),
         supabase.from("categories").select("id, name").eq("user_id", user.id),
+        supabase.from("assets").select("id, current_value, currency, is_active").eq("user_id", user.id),
+        supabase.from("liabilities").select("id, outstanding_amount, currency, is_active").eq("user_id", user.id),
       ]);
 
       if (!active) return;
-      const firstError = txResult.error || challengeResult.error || accountResult.error || categoryResult.error;
+      const firstError = txResult.error || challengeResult.error || accountResult.error || categoryResult.error || assetResult.error || liabilityResult.error;
       if (firstError) {
         setDbError(firstError.message);
         setDbLoading(false);
@@ -129,6 +135,8 @@ export const MAXIWEALTHDashboard = () => {
 
       const loadedAccounts = (accountResult.data || []).map((item: any) => ({ ...item, opening_balance: Number(item.opening_balance) } as AccountRecord));
       setAccounts(loadedAccounts);
+      setPortfolioValues((assetResult.data || []).map((item: any) => ({ ...item, current_value: Number(item.current_value) } as AssetValueRecord)));
+      setLiabilityBalances((liabilityResult.data || []).map((item: any) => ({ ...item, outstanding_amount: Number(item.outstanding_amount) } as LiabilityBalanceRecord)));
       const firstActiveAccount = loadedAccounts.find(a => a.is_active);
       setForm(current => firstActiveAccount && !loadedAccounts.some(a => a.is_active && a.id === current.accountId) ? { ...current, account: firstActiveAccount.name, accountId: firstActiveAccount.id } : current);
       const accountNames = new Map((accountResult.data || []).map((item: any) => [item.id, item.name]));
@@ -162,11 +170,38 @@ export const MAXIWEALTHDashboard = () => {
   }, []);
 
   const totals = useMemo(() => ({
-    income: transactions.filter(t => t.type === "income").reduce((s, t) => s + t.amount, 0),
-    expenses: transactions.filter(t => t.type === "expense").reduce((s, t) => s + t.amount, 0)
+    income: transactions.filter(t => t.type === "income" && t.currency === "KES").reduce((s, t) => s + t.amount, 0),
+    expenses: transactions.filter(t => t.type === "expense" && t.currency === "KES").reduce((s, t) => s + t.amount, 0)
   }), [transactions]);
   const filtered = transactions.filter(t => (t.title + " " + t.category + " " + t.account + " " + (t.relatedAccount || "")).toLowerCase().includes(search.toLowerCase()));
   const accountBalance = (account: AccountRecord) => account.opening_balance + transactions.reduce((sum, t) => sum + (t.accountId === account.id ? (t.type === "income" ? t.amount : -t.amount) : t.type === "transfer" && t.relatedAccountId === account.id ? t.amount : 0), 0);
+  const netWorthTotals = useMemo(() => {
+    const cashKES = accounts.filter(a => a.is_active && a.currency.trim() === "KES").reduce((sum, a) => sum + accountBalance(a), 0);
+    const investmentsKES = portfolioValues.filter(a => a.is_active && a.currency.trim() === "KES").reduce((sum, a) => sum + a.current_value, 0);
+    const liabilitiesKES = liabilityBalances.filter(l => l.is_active && l.currency.trim() === "KES").reduce((sum, l) => sum + l.outstanding_amount, 0);
+    return { cashKES, investmentsKES, liabilitiesKES, netWorthKES: cashKES + investmentsKES - liabilitiesKES };
+  }, [accounts, transactions, portfolioValues, liabilityBalances]);
+  useEffect(() => {
+    if (active !== "Overview" || !supabase) return;
+    let live = true;
+    async function refreshBalanceModules() {
+      const { data: { user }, error } = await supabase!.auth.getUser();
+      if (error || !user) return;
+      const [assetsResult, liabilitiesResult] = await Promise.all([
+        supabase!.from("assets").select("id, current_value, currency, is_active").eq("user_id", user.id),
+        supabase!.from("liabilities").select("id, outstanding_amount, currency, is_active").eq("user_id", user.id),
+      ]);
+      if (!live) return;
+      if (assetsResult.error || liabilitiesResult.error) {
+        setDbError(assetsResult.error?.message || liabilitiesResult.error?.message || "Could not refresh your net worth.");
+        return;
+      }
+      setPortfolioValues((assetsResult.data || []).map((item: any) => ({ ...item, current_value: Number(item.current_value) } as AssetValueRecord)));
+      setLiabilityBalances((liabilitiesResult.data || []).map((item: any) => ({ ...item, outstanding_amount: Number(item.outstanding_amount) } as LiabilityBalanceRecord)));
+    }
+    void refreshBalanceModules();
+    return () => { live = false; };
+  }, [active]);
   const hasLinkedTransactions = (accountId: string) => transactions.some(t => t.accountId === accountId || t.relatedAccountId === accountId);
   const openAddAccount = () => {
     setEditingAccountId(null);
@@ -353,8 +388,8 @@ export const MAXIWEALTHDashboard = () => {
     {active === "Overview" && <>
      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">{[{
               title: "Total net worth",
-              value: money(0),
-              sub: "Assets minus liabilities",
+              value: money(netWorthTotals.netWorthKES),
+              sub: "KES cash + investments − liabilities",
               icon: Wallet,
               accent: "text-amber-300"
             }, {
@@ -371,8 +406,8 @@ export const MAXIWEALTHDashboard = () => {
               accent: "text-rose-300"
             }, {
               title: "Investment value",
-              value: money(0),
-              sub: "Latest recorded valuations",
+              value: money(netWorthTotals.investmentsKES),
+              sub: "Active portfolio assets · KES",
               icon: TrendingUp,
               accent: "text-sky-300"
             }].map(m => <div key={m.title} className="rounded-2xl border border-white/[0.07] bg-[#0d1523] p-5 hover:border-white/[0.12] transition"><div className="flex items-center justify-between"><span className="text-xs text-slate-400">{m.title}</span><div className={`w-9 h-9 rounded-xl bg-white/[0.045] flex items-center justify-center ${m.accent}`}><m.icon size={18} /></div></div><div className="text-2xl font-semibold tracking-tight mt-4 tabular-nums">{m.value}</div><div className="text-[11px] text-slate-500 mt-2">{m.sub}</div></div>)}</div>
