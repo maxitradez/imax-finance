@@ -115,6 +115,14 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     return <PublicInfoPage page={view} onNavigate={navigate} onCreate={() => navigate("signup")} onLogin={() => navigate("signin")} />;
   }
 
+  if (session && view === "home") {
+    return <LandingPage onCreate={() => navigate("signup")} onLogin={() => navigate("signin")} onPage={navigate} onWorkspace={() => navigate("workspace")} />;
+  }
+
+  if (session && view === "workspace") {
+    return <>{children}</>;
+  }
+
   if (!session) {
     if (view === "home") {
       return <LandingPage onCreate={() => navigate("signup")} onLogin={() => navigate("signin")} onPage={navigate} />;
