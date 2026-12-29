@@ -481,8 +481,8 @@ export const MAXIWEALTHDashboard = () => {
     {active === "Overview" && <>
      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">{[{
               title: "Total net worth",
-              value: money(netWorthTotals.netWorthKES),
-              sub: "KES account balances + investments − liabilities",
+              value: money(netWorthTotals.netWorth, baseCurrency),
+              sub: `Converted net worth · ${baseCurrency}${netWorthTotals.missing.length ? ` · Missing rates: ${netWorthTotals.missing.join(", ")}` : ""}`,
               icon: Wallet,
               accent: "text-amber-300"
             }, {
@@ -499,8 +499,8 @@ export const MAXIWEALTHDashboard = () => {
               accent: "text-rose-300"
             }, {
               title: "Investment value",
-              value: money(netWorthTotals.investmentsKES),
-              sub: "Active portfolio assets · KES",
+              value: money(netWorthTotals.investments, baseCurrency),
+              sub: `Active portfolio assets · ${baseCurrency}`,
               icon: TrendingUp,
               accent: "text-sky-300"
             }].map(m => <div key={m.title} className="rounded-2xl border border-white/[0.07] bg-[#0d1523] p-5 hover:border-white/[0.12] transition"><div className="flex items-center justify-between"><span className="text-xs text-slate-400">{m.title}</span><div className={`w-9 h-9 rounded-xl bg-white/[0.045] flex items-center justify-center ${m.accent}`}><m.icon size={18} /></div></div><div className="text-2xl font-semibold tracking-tight mt-4 tabular-nums">{m.value}</div><div className="text-[11px] text-slate-500 mt-2">{m.sub}</div></div>)}</div>
