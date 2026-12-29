@@ -213,10 +213,25 @@ export const MAXIWEALTHDashboard = () => {
     return () => { live = false; };
   }, [active]);
 
-  const totals = useMemo(() => ({
-    income: transactions.filter(t => t.type === "income" && t.currency === "KES").reduce((s, t) => s + t.amount, 0),
-    expenses: transactions.filter(t => t.type === "expense" && t.currency === "KES").reduce((s, t) => s + t.amount, 0)
-  }), [transactions]);
+  const totals = useMemo(() => {
+    const convert = (amount: number, currency: string) => {
+      const code = currency.trim();
+      if (code === baseCurrency) return amount;
+      const rate = currencyRates.find(r => r.base_currency === baseCurrency && r.foreign_currency === code);
+      return rate ? amount * rate.rate : null;
+    };
+    const sumConverted = (type: "income" | "expense") => {
+      let total = 0;
+      const missing = new Set<string>();
+      transactions.filter(t => t.type === type).forEach(t => {
+        const converted = convert(t.amount, t.currency);
+        if (converted === null) missing.add(t.currency.trim());
+        else total += converted;
+      });
+      return { total, missing: [...missing] };
+    };
+    return { income: sumConverted("income"), expenses: sumConverted("expense") };
+  }, [transactions, baseCurrency, currencyRates]);
   const filtered = transactions.filter(t => (t.title + " " + t.category + " " + t.account + " " + (t.relatedAccount || "")).toLowerCase().includes(search.toLowerCase()));
   const accountBalance = (account: AccountRecord) => account.opening_balance + transactions.reduce((sum, t) => sum + (t.accountId === account.id ? (t.type === "income" ? t.amount : -t.amount) : t.type === "transfer" && t.relatedAccountId === account.id ? (t.relatedAmount ?? t.amount) : 0), 0) + tradingAdjustments.filter(a => a.account_id === account.id).reduce((sum, a) => sum + (a.adjustment_type === "profit" ? a.amount : -a.amount), 0);
   const netWorthTotals = useMemo(() => {
@@ -485,14 +500,14 @@ export const MAXIWEALTHDashboard = () => {
               accent: "text-amber-300"
             }, {
               title: "Total income",
-              value: money(totals.income),
-              sub: "Recorded in 2027",
+              value: money(totals.income.total, baseCurrency),
+              sub: totals.income.missing.length ? `Converted to ${baseCurrency} · Missing rates: ${totals.income.missing.join(", ")}` : `Converted to ${baseCurrency}`,
               icon: ArrowDownLeft,
               accent: "text-emerald-300"
             }, {
               title: "Total expenses",
-              value: money(totals.expenses),
-              sub: "Recorded in 2027",
+              value: money(totals.expenses.total, baseCurrency),
+              sub: totals.expenses.missing.length ? `Converted to ${baseCurrency} · Missing rates: ${totals.expenses.missing.join(", ")}` : `Converted to ${baseCurrency}`,
               icon: ArrowUpRight,
               accent: "text-rose-300"
             }, {
