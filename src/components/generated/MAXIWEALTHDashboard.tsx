@@ -176,16 +176,10 @@ export const MAXIWEALTHDashboard = () => {
       const { data: { user }, error: userError } = await supabase.auth.getUser();
       if (userError || !user) throw userError || new Error("Please sign in again.");
 
-      const accountTypes: Record<string, string> = {
-        Cash: "cash", "M-Pesa": "mobile_money", Bank: "bank", Savings: "savings", "Investment account": "investment",
-      };
-      let { data: account, error: accountError } = await supabase.from("accounts").select("id").eq("user_id", user.id).eq("name", form.account).maybeSingle();
+      if (!form.account) throw new Error("Create an account in Accounts before recording a transaction.");
+      const { data: account, error: accountError } = await supabase.from("accounts").select("id").eq("user_id", user.id).eq("name", form.account).eq("is_active", true).maybeSingle();
       if (accountError) throw accountError;
-      if (!account) {
-        const created = await supabase.from("accounts").insert({ user_id: user.id, name: form.account, account_type: accountTypes[form.account] || "other", currency: "KES" }).select("id").single();
-        if (created.error) throw created.error;
-        account = created.data;
-      }
+      if (!account) throw new Error("The selected account is no longer available. Choose an active account and try again.");
 
       let { data: category, error: categoryError } = await supabase.from("categories").select("id").eq("user_id", user.id).eq("name", form.category).eq("kind", form.type).maybeSingle();
       if (categoryError) throw categoryError;
@@ -208,7 +202,7 @@ export const MAXIWEALTHDashboard = () => {
       if (saved.error) throw saved.error;
 
       setTransactions(old => [{ ...form, id: saved.data.id, amount }, ...old]);
-      setForm({ title: "", category: "Other", account: "Cash", amount: "", type: "expense", date: "2027-01-01" });
+      setForm({ title: "", category: "Other", account: accounts.find(a => a.is_active)?.name || "", amount: "", type: "expense", date: "2027-01-01" });
       setShowAdd(false);
       setActive("Transactions");
       setSuccessMessage("Transaction saved successfully.");
@@ -370,10 +364,10 @@ export const MAXIWEALTHDashboard = () => {
             }))} className="mt-2 w-full rounded-xl bg-[#080d16] border border-white/[0.08] px-3 py-3 text-xs text-slate-100"><option>Other</option><option>Salary / wages</option><option>Business income</option><option>Trading</option><option>Food</option><option>Transport</option><option>Housing</option><option>Utilities</option><option>Shopping</option><option>Health</option><option>Education</option><option>Transfer</option></select></label><label className="text-xs text-slate-400">Account<select value={form.account} onChange={e => setForm(f => ({
               ...f,
               account: e.target.value
-            }))} className="mt-2 w-full rounded-xl bg-[#080d16] border border-white/[0.08] px-3 py-3 text-xs text-slate-100">{accounts.filter(a => a.is_active).length ? accounts.filter(a => a.is_active).map(a => <option key={a.id} value={a.name}>{a.name}</option>) : <><option>Cash</option><option>M-Pesa</option><option>Bank</option><option>Savings</option><option>Investment account</option></>}</select></label></div><label className="block text-xs text-slate-400 mt-4">Date<input required type="date" value={form.date} onChange={e => setForm(f => ({
+            }))} className="mt-2 w-full rounded-xl bg-[#080d16] border border-white/[0.08] px-3 py-3 text-xs text-slate-100">{accounts.filter(a => a.is_active).length ? accounts.filter(a => a.is_active).map(a => <option key={a.id} value={a.name}>{a.name}</option>) : <option value="" disabled>No active accounts — create one in Accounts first</option>}</select></label></div><label className="block text-xs text-slate-400 mt-4">Date<input required type="date" value={form.date} onChange={e => setForm(f => ({
             ...f,
             date: e.target.value
-          }))} className="mt-2 w-full rounded-xl bg-[#080d16] border border-white/[0.08] px-3 py-3 text-xs text-slate-100" /></label><div className="flex gap-3 mt-6"><button type="button" onClick={() => setShowAdd(false)} className="flex-1 rounded-xl border border-white/[0.1] py-3 text-xs text-slate-300">Cancel</button><button type="submit" disabled={savingTransaction} className="flex-1 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 disabled:cursor-not-allowed py-3 text-xs font-bold text-[#17130b]">{savingTransaction ? "Saving…" : "Save transaction"}</button></div><p className="text-[10px] text-slate-600 mt-3 text-center">Saved to your private iMax Finance account.</p></form></div>}
+          }))} className="mt-2 w-full rounded-xl bg-[#080d16] border border-white/[0.08] px-3 py-3 text-xs text-slate-100" /></label><div className="flex gap-3 mt-6"><button type="button" onClick={() => setShowAdd(false)} className="flex-1 rounded-xl border border-white/[0.1] py-3 text-xs text-slate-300">Cancel</button><button type="submit" disabled={savingTransaction || !accounts.some(a => a.is_active)} className="flex-1 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 disabled:cursor-not-allowed py-3 text-xs font-bold text-[#17130b]">{savingTransaction ? "Saving…" : "Save transaction"}</button></div><p className="text-[10px] text-slate-600 mt-3 text-center">Saved to your private iMax Finance account.</p></form></div>}
  </div>;
 };
 function TransactionRow({
