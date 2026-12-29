@@ -111,9 +111,13 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     return <div className="min-h-screen bg-[#080d16] text-slate-300 grid place-items-center text-sm">Preparing your secure workspace…</div>;
   }
 
+  if (view === "how-it-works" || view === "privacy" || view === "terms" || view === "disclaimer") {
+    return <PublicInfoPage page={view} onNavigate={navigate} onCreate={() => navigate("signup")} onLogin={() => navigate("signin")} />;
+  }
+
   if (!session) {
     if (view === "home") {
-      return <LandingPage onCreate={() => navigate("signup")} onLogin={() => navigate("signin")} />;
+      return <LandingPage onCreate={() => navigate("signup")} onLogin={() => navigate("signin")} onPage={navigate} />;
     }
 
     if (!isSupabaseConfigured || !supabase) {
