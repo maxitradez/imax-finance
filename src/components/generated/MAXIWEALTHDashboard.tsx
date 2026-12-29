@@ -23,6 +23,7 @@ type Tx = {
   relatedAccount?: string;
   date: string;
   amount: number;
+  currency: string;
   type: "income" | "expense" | "transfer";
 };
 const money = (n: number) => new Intl.NumberFormat("en-KE", {
@@ -133,6 +134,7 @@ export const MAXIWEALTHDashboard = () => {
         relatedAccount: accountNames.get(item.related_account_id) || undefined,
         date: item.transaction_date,
         amount: Number(item.amount),
+        currency: item.currency || "KES",
         type: item.transaction_type === "income" ? "income" : item.transaction_type === "expense" ? "expense" : "transfer",
       })));
       setChallenges((challengeResult.data || []).map((item: any) => ({
@@ -219,7 +221,7 @@ export const MAXIWEALTHDashboard = () => {
       }).select("id").single();
       if (saved.error) throw saved.error;
 
-      setTransactions(old => [{ ...form, account: sourceAccount.name, accountId: sourceAccount.id, relatedAccountId: form.type === "transfer" ? destinationAccount!.id : null, relatedAccount: form.type === "transfer" ? destinationAccount!.name : undefined, id: saved.data.id, amount }, ...old]);
+      setTransactions(old => [{ ...form, account: sourceAccount.name, accountId: sourceAccount.id, relatedAccountId: form.type === "transfer" ? destinationAccount!.id : null, relatedAccount: form.type === "transfer" ? destinationAccount!.name : undefined, id: saved.data.id, amount, currency: sourceAccount.currency }, ...old]);
       const defaultAccount = accounts.find(a => a.is_active);
       setForm({ title: "", category: "Other", account: defaultAccount?.name || "", accountId: defaultAccount?.id || "", toAccountId: "", amount: "", type: "expense", date: "2027-01-01" });
       setShowAdd(false);
@@ -396,5 +398,5 @@ function TransactionRow({
 }) {
   const income = tx.type === "income",
     transfer = tx.type === "transfer";
-  return <div className="flex items-center gap-3 py-3 border-b border-white/[0.05] last:border-0"><div className={`w-9 h-9 rounded-xl flex items-center justify-center ${income ? "bg-emerald-400/10 text-emerald-300" : transfer ? "bg-sky-400/10 text-sky-300" : "bg-rose-400/10 text-rose-300"}`}>{income ? <ArrowDownLeft size={16} /> : transfer ? <ArrowLeftRight size={16} /> : <ArrowUpRight size={16} />}</div><div className="min-w-0 flex-1"><div className="text-xs font-medium truncate">{tx.title}</div><div className="text-[10px] text-slate-500 mt-1">{tx.category} · {tx.account} · {tx.date}</div></div><div className={`text-xs font-semibold tabular-nums ${income ? "text-emerald-300" : transfer ? "text-sky-300" : "text-slate-200"}`}>{income ? "+" : transfer ? "↔ " : "−"}{money(tx.amount)}</div></div>;
+  return <div className="flex items-center gap-3 py-3 border-b border-white/[0.05] last:border-0"><div className={`w-9 h-9 rounded-xl flex items-center justify-center ${income ? "bg-emerald-400/10 text-emerald-300" : transfer ? "bg-sky-400/10 text-sky-300" : "bg-rose-400/10 text-rose-300"}`}>{income ? <ArrowDownLeft size={16} /> : transfer ? <ArrowLeftRight size={16} /> : <ArrowUpRight size={16} />}</div><div className="min-w-0 flex-1"><div className="text-xs font-medium truncate">{tx.title}</div><div className="text-[10px] text-slate-500 mt-1">{transfer ? `Transfer · ${tx.account} → ${tx.relatedAccount || "destination"} · ${tx.date}` : `${tx.category} · ${tx.account} · ${tx.date}`}</div></div><div className={`text-xs font-semibold tabular-nums ${income ? "text-emerald-300" : transfer ? "text-sky-300" : "text-slate-200"}`}>{income ? "+" : transfer ? "↔ " : "−"}{new Intl.NumberFormat("en-KE", { style: "currency", currency: tx.currency || "KES", maximumFractionDigits: 2 }).format(tx.amount)}</div></div>;
 }
